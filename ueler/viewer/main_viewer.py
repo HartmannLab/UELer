@@ -259,6 +259,12 @@ def _channel_group_layout() -> Layout:
     )
 
 
+def _channel_count(channels: Sequence[str]) -> str:
+    """``"1 channel"`` / ``"3 channels"``, for the Marker Sets hint line."""
+    count = len(channels)
+    return f"{count} channel{'s' if count != 1 else ''}"
+
+
 def _dedupe_channel_sequence(channels: Sequence[str]) -> Tuple[str, ...]:
     """Return channels in first-seen order with duplicates removed."""
     ordered = []
@@ -720,6 +726,9 @@ class ImageMaskViewer:
         # Initial setup
         if self._debug:
             logger.debug("[INIT DEBUG] calling update_marker_set_dropdown")
+        marker_set_dropdown = getattr(self.ui_component, "marker_set_dropdown", None)
+        if marker_set_dropdown is not None and hasattr(marker_set_dropdown, "observe"):
+            marker_set_dropdown.observe(self._on_marker_set_choice, names="value")
         self.update_marker_set_dropdown()
         # Start-up sets up the controls, loads the first FOV, restores the
         # saved widget states and reconciles the downsample factor; each step
@@ -5686,15 +5695,20 @@ class ImageMaskViewer:
         set_name = self.ui_component.marker_set_name_input.value.strip()
         if not set_name:
             logger.warning("Please enter a valid marker set name.")
+            self.refresh_marker_set_panel("Type a name under <b>Set Name:</b> first.", warning=True)
             return
         if set_name in self.marker_sets:
             logger.warning(f"A marker set named '{set_name}' already exists.")
+            self.refresh_marker_set_panel(
+                f"A marker set named <b>{escape_name(set_name)}</b> already exists. Choose another name, "
+                "or choose the set under <b>Marker Set:</b> and click <b>Update Marker Set</b>.", warning=True)
             return
 
         # Capture current settings
         selected_channels = list(_dedupe_channel_sequence(self.ui_component.channel_selector.value))
         if not selected_channels:
             logger.warning("No channels selected to save.")
+            self.refresh_marker_set_panel("No channels selected: choose channels under <b>Channels:</b> first.", warning=True)
             return
 
         channel_settings = {}
@@ -5710,22 +5724,27 @@ class ImageMaskViewer:
             'selected_channels': selected_channels,
             'channel_settings': channel_settings
         }
-        # Update the marker set dropdown
-        self.update_marker_set_dropdown()
+        # Update the marker set dropdown; the new set stays chosen, so Update
+        # and Delete act on it without picking it again.
+        self.update_marker_set_dropdown(select=set_name)
         logger.info(f"Marker set '{set_name}' saved.")
         # clear the marker_set_name_input value
         self.ui_component.marker_set_name_input.value = ""
+        self.refresh_marker_set_panel(
+            f"Saved <b>{escape_name(set_name)}</b> with {_channel_count(selected_channels)}.")
 
     def update_marker_set(self, button):
         set_name = self.ui_component.marker_set_dropdown.value
         if not set_name:
             logger.warning("No marker set selected to update.")
+            self.refresh_marker_set_panel("Choose a marker set under <b>Marker Set:</b> first.", warning=True)
             return
 
         # Capture current settings
         selected_channels = list(_dedupe_channel_sequence(self.ui_component.channel_selector.value))
         if not selected_channels:
             logger.warning("No channels selected to save.")
+            self.refresh_marker_set_panel("No channels selected: choose channels under <b>Channels:</b> first.", warning=True)
             return
 
         channel_settings = {}
@@ -5742,7 +5761,9 @@ class ImageMaskViewer:
             'channel_settings': channel_settings
         }
         logger.info(f"Marker set '{set_name}' updated.")
-        self.update_marker_set_dropdown()
+        self.update_marker_set_dropdown(select=set_name)
+        self.refresh_marker_set_panel(
+            f"Updated <b>{escape_name(set_name)}</b> with {_channel_count(selected_channels)}.")
 
     def confirm(self, message, on_confirm, **kwargs):
         """Ask the shared modal a yes/no question (#139).
@@ -5771,6 +5792,7 @@ class ImageMaskViewer:
         set_name = self.ui_component.marker_set_dropdown.value
         if not set_name:
             logger.warning("No marker set selected to delete.")
+            self.refresh_marker_set_panel("Choose a marker set under <b>Marker Set:</b> first.", warning=True)
             return
 
         name = escape_name(set_name)
@@ -5806,6 +5828,7 @@ class ImageMaskViewer:
         # Update the marker set dropdown
         self.update_marker_set_dropdown()
         logger.info(f"Marker set '{set_name}' deleted.")
+        self.refresh_marker_set_panel(f"Deleted <b>{escape_name(set_name)}</b>.")
 
     def _apply_marker_set(self, set_name: str, *, silent: bool = False) -> bool:
         if not set_name:
@@ -5883,20 +5906,65 @@ class ImageMaskViewer:
         set_name = self.ui_component.marker_set_dropdown.value
         if not set_name:
             logger.warning("No marker set selected to load.")
+            self.refresh_marker_set_panel("Choose a marker set under <b>Marker Set:</b> first.", warning=True)
             return
-        self._apply_marker_set(set_name, silent=False)
+        if self._apply_marker_set(set_name, silent=False):
+            self.refresh_marker_set_panel(f"Loaded <b>{escape_name(set_name)}</b>.")
+        else:
+            self.refresh_marker_set_panel(
+                f"<b>{escape_name(set_name)}</b> could not be loaded; it has no channels saved.", warning=True)
 
     def apply_marker_set_by_name(self, set_name: str) -> bool:
         return self._apply_marker_set(set_name, silent=True)
 
-    def update_marker_set_dropdown(self):
-        if self.marker_sets:
-            self.ui_component.marker_set_dropdown.options = sorted(self.marker_sets.keys())
-            self.ui_component.marker_set_dropdown.value = None
-        else:
-            self.ui_component.marker_set_dropdown.options = []
-            self.ui_component.marker_set_dropdown.value = None
+    def update_marker_set_dropdown(self, select=None):
+        """Refill the Marker Set dropdown; *select* names the set to leave chosen."""
+        dropdown = self.ui_component.marker_set_dropdown
+        names = sorted(self.marker_sets.keys()) if self.marker_sets else []
+        dropdown.options = names
+        dropdown.value = select if select in names else None
+        self.refresh_marker_set_panel()
         self.inform_plugins('on_marker_sets_changed')
+
+    # ------------------------------------------------------------------
+    # Marker Sets panel: hint line and button states
+    # ------------------------------------------------------------------
+    def refresh_marker_set_panel(self, message: str = "", *, warning: bool = False) -> None:
+        """Show *message* (HTML) under the marker set pickers, or the panel's state.
+
+        With no saved sets the dropdown is empty, so the hint says how to make
+        one; Load, Update and Delete stay disabled until a set is chosen. The
+        buttons' outcomes are shown here as well as logged, so a click that
+        does nothing (no name, a duplicate name, no channels) says why.
+        """
+        ui = getattr(self, "ui_component", None)
+        dropdown = getattr(ui, "marker_set_dropdown", None)
+        if dropdown is None:
+            return
+        names = list(getattr(dropdown, "options", None) or ())
+        chosen = getattr(dropdown, "value", None) in names
+        dropdown.disabled = not names
+        for name in ("load_marker_set_button", "update_marker_set_button", "delete_marker_set_button"):
+            button = getattr(ui, name, None)
+            if button is not None:
+                button.disabled = not chosen
+        if not message:
+            if not names:
+                message = ("No marker sets saved yet. Choose channels, colours and contrast, "
+                           "type a name under <b>Set Name:</b> and click <b>Save Marker Set</b>.")
+            elif not chosen:
+                count = len(names)
+                message = (f"{count} marker set{'s' if count != 1 else ''} saved. "
+                           "Choose one under <b>Marker Set:</b> to load, update or delete it.")
+        hint = getattr(ui, "marker_set_hint", None)
+        if hint is not None:
+            color = ("var(--jp-warn-color0, #b45309)" if warning
+                     else "var(--jp-ui-font-color2, #616161)")
+            hint.value = (f'<div style="color: {color}; font-size: 12px; line-height: 1.3;">{message}</div>'
+                          if message else "")
+
+    def _on_marker_set_choice(self, change) -> None:
+        self.refresh_marker_set_panel()
 
     def display(self):
         """Display the main UI."""

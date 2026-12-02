@@ -30,6 +30,7 @@ def _make_delete_stub(marker_sets, selected, *, dialog=None):
         ui_component=ui_component,
         marker_sets=dict(marker_sets),
         update_marker_set_dropdown=MagicMock(),
+        refresh_marker_set_panel=MagicMock(),
     )
     viewer._delete_marker_set_confirmed = (
         lambda name: ImageMaskViewer._delete_marker_set_confirmed(viewer, name)
@@ -171,8 +172,10 @@ class MarkerSetPanelWiringTests(unittest.TestCase):
     def test_the_confirm_deletion_checkbox_is_gone(self) -> None:
         ui = self._build_ui()
         self.assertFalse(hasattr(ui, "delete_confirmation_checkbox"))
-        # Pickers + buttons, with no third row for the checkbox.
-        self.assertEqual(len(ui.marker_set_controls_panel.children), 2)
+        # Pickers, hint line and buttons; no checkbox row.
+        children = ui.marker_set_controls_panel.children
+        self.assertEqual(len(children), 3)
+        self.assertIs(children[1], ui.marker_set_hint)
 
 
 class DeleteMarkerSetTests(unittest.TestCase):

@@ -62,7 +62,7 @@ For per-class fill/outline, opacity, continuous colour scales, and saved palette
 ### Marker Sets
 
 Save and restore named channel/color/contrast combinations: **Marker Set:** dropdown, **Set Name:**
-input, and **Load / Save / Update / Delete Marker Set** buttons. **Delete Marker Set** opens a confirmation dialog naming the set before anything is removed (#139).
+input, and **Load / Save / Update / Delete Marker Set** buttons. **Delete Marker Set** opens a confirmation dialog naming the set before anything is removed (#139). A line under the inputs says how to save the first set while there are none, and afterwards reports what the last button did or why it did nothing. **Load**, **Update** and **Delete** are greyed out until a set is chosen.
 
 ### Pixel annotations
 

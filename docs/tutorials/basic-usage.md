@@ -57,6 +57,8 @@ configuration instantly.
 To save your current configuration, type a name in **Set Name:** and click **Save Marker Set**. Use
 **Update Marker Set** to overwrite the selected set, or **Delete Marker Set** to remove one — a dialog appears naming the set, and nothing is removed until you click **Delete** in it.
 
+A new dataset has no marker sets, so the dropdown starts empty and greyed out, and a line under it says how to save the first one. That line also reports what each button did, or why it did nothing (no name typed, a name already taken, no channels selected). **Load**, **Update** and **Delete** stay greyed out until a set is chosen; a set you have just saved stays chosen.
+
 ---
 
 ## 5. Adjust Contrast and Colors

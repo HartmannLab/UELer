@@ -827,6 +827,11 @@ class uicomponents:
             layout=_bounded_panel_layout(gap='4px')
         )
 
+        # What the panel holds and what the last button did; filled by
+        # ImageMaskViewer.refresh_marker_set_panel. Listed in UICOMPNENTS_SKIP,
+        # so its text is not saved with the widget settings.
+        self.marker_set_hint = HTML(value='', layout=_content_widget_layout())
+
         marker_set_buttons = HBox(
             children=(
                 self.load_marker_set_button,
@@ -840,6 +845,7 @@ class uicomponents:
         self.marker_set_controls_panel = VBox(
             children=(
                 marker_set_pickers,
+                self.marker_set_hint,
                 marker_set_buttons,
             ),
             layout=_bounded_panel_layout(gap='6px')
