@@ -1,3 +1,12 @@
+### v0.6.2-alpha1
+**Marker Sets panel: a hint line for the empty state and for each button's result**
+
+- **An empty panel said nothing.** A dataset without saved marker sets showed an empty **Marker Set:** dropdown, with nothing to say that sets are made with **Save Marker Set**. Every button reported only to the logger, so a Save with no name, a taken name or no channels did nothing visible, and Load, Update and Delete were clickable with no set chosen.
+- **A hint line under the inputs** (`ui_component.marker_set_hint`, filled by `ImageMaskViewer.refresh_marker_set_panel`): with no sets it says how to save the first one; with sets but none chosen it counts them and says to choose one; after a button it reports the result ("Saved **T cells** with 4 channels", "Loaded …", "Updated …", "Deleted …") or the reason nothing happened, in the warning colour. The log messages are unchanged. The hint is listed in `UICOMPNENTS_SKIP`, so its text is not saved with the widget settings.
+- **Button states:** the dropdown is disabled while there are no sets, and Load, Update and Delete are disabled until a set is chosen; an observer on the dropdown's value keeps them in step. `update_marker_set_dropdown(select=)` leaves a just-saved or just-updated set chosen instead of clearing the choice, so Update and Delete act on it directly.
+- **Docs:** `docs/tutorials/basic-usage.md` and `docs/tutorials/user-interface.md` describe the hint and the greyed-out buttons.
+- **Files:** edited `ueler/viewer/main_viewer.py`, `ueler/viewer/ui_components.py`, `ueler/constants.py`, `tests/test_confirm_dialog.py` (stub and panel layout); added `tests/test_marker_set_panel.py` (11 tests).
+
 ### v0.6.1
 **Stable release: one current selection with a selection bar and history, Cell sets with carts and stars, Gallery editing of sets, image gestures, one selection colour, and ◀ ▶ FOV stepping**
 
