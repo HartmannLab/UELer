@@ -1,0 +1,78 @@
+# SpatialData and OME-Zarr
+
+UELer opens a [SpatialData](https://spatialdata.scverse.org/) object or store, and a plain OME-Zarr (OME-NGFF) image, with `run_viewer_spatialdata`. The images stream from the Zarr store by pyramid level, the labels become masks, and the table becomes the cell table, so a Scanpy or Squidpy user can look at their data in UELer without converting it.
+
+This is read-only for now: changes you make in UELer (cell sets, annotations, clusters) stay in UELer's own settings and in the viewer's table, and are not written back into the store.
+
+---
+
+## Install
+
+SpatialData support is an optional extra, and current `spatialdata` releases need **Python 3.12**. Use a separate Python 3.12 environment for it; the rest of UELer keeps working on Python 3.10 and 3.11 without the extra.
+
+```shell
+micromamba create -n ueler312 python=3.12
+micromamba activate ueler312
+pip install "ueler-viewer[spatialdata]"
+```
+
+On Python 3.10 or 3.11 the extra installs nothing, and `run_viewer_spatialdata` stops with a message that names the extra and the Python version.
+
+---
+
+## Open a store
+
+```python
+import ueler
+
+# A SpatialData object you already have in memory
+viewer = ueler.run_viewer_spatialdata(sdata)
+
+# A .zarr store on disk
+viewer = ueler.run_viewer_spatialdata("data/sample.zarr")
+
+# A zipped store, local or on the web: downloaded and extracted once
+viewer = ueler.run_viewer_spatialdata(
+    "https://exampledata.scverse.org/spatialdata/spatialdata-sandbox/mibitof_spatialdata_0.9.0.zip"
+)
+
+# A plain OME-Zarr image: one FOV, no masks or table
+viewer = ueler.run_viewer_spatialdata("data/image.ome.zarr")
+```
+
+The notebook `script/run_ueler_spatialdata.ipynb` runs the third example, using the public MIBI-TOF sample (about 8 MB).
+
+Useful options:
+
+- `image_elements=["sample1", "sample2"]` opens only these image elements.
+- `table="table"` picks the table when the store has several.
+- `cell_table=False` opens the images and masks only.
+- `layer="counts"` reads that layer of the table instead of `X`, as in `load_cell_table`.
+- `local_dir=...` sets where UELer keeps its settings and extracted files (default `~/.ueler/spatialdata/<name>-<hash>/`).
+
+---
+
+## How the store is mapped
+
+| In the store | In UELer |
+|---|---|
+| each image element | one FOV in **Select Image:**, named after the element; channel names from its `c` coordinate; its pyramid levels serve the downsampled views |
+| a label element that lines up with an image | a mask layer of that FOV |
+| the table annotating those labels | the cell table |
+
+**Mask layer names.** A label element is named after its image with the shared beginning removed, so the masks of every FOV get the same layer name: `fovA_cells` on image `fovA` becomes `cells`, and `point16_labels` on image `point16_image` becomes `labels`. The **Mask key:** is set to that name.
+
+**Which image a label belongs to.** The only image, if there is one; otherwise the image whose name starts the label's name; otherwise the only image with the same size in the same coordinate system.
+
+**Cell table keys.** UELer adds a `fov` column (or `ueler_fov`, if the table has a `fov` column already) that says which FOV each row's label element belongs to, and sets **Fov key:** to it. **Label key:** is set to the table's `instance_key`, and **X key:** / **Y key:** to `spatial1` / `spatial2` when the table has `obsm["spatial"]`. All of these are normal [Data mapping](user-interface.md#advanced-settings) fields and can be changed. The table in the store is not modified.
+
+---
+
+## Limits
+
+- **Alignment.** A label element is shown only if it lies on its image's pixel grid, or on a scaled copy of it (a lower-resolution label is enlarged to the image). A label that needs a translation, rotation or other affine transformation to line up is skipped rather than drawn in the wrong place; `viewer.data_source.skipped` lists every skipped element and why.
+- **Shapes and points** (polygons, circles, transcripts) are not shown.
+- **Map mode** does not yet use the store's coordinate systems to place FOVs side by side.
+- **Masks are extracted once per FOV.** When you first open a FOV its labels are written at full resolution to `<local_dir>/cache/masks_flat/`, which is cleared at the next start.
+- **Remote stores.** A zipped store at a URL is downloaded whole before it opens. A `.zarr` URL is passed to `spatialdata.read_zarr`, which streams it, but this has not been tested against a public store yet.
+- **Time axis.** For a plain OME-Zarr image with a `t` axis, only the first time point is shown. A `z` axis is shown frame by frame, as for OME-TIFF.

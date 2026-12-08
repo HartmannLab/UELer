@@ -44,6 +44,7 @@ That pulls in every runtime dependency. Two optional extras are available:
 ```shell
 pip install "ueler-viewer[ark]"     # adds ark-analysis (pinned) for ark-based workflows
 pip install "ueler-viewer[docs]"    # adds the mkdocs toolchain for building these docs
+pip install "ueler-viewer[spatialdata]"  # SpatialData / OME-Zarr input; needs Python 3.12 (see the SpatialData page)
 ```
 
 To upgrade later, run `pip install --upgrade ueler-viewer`.

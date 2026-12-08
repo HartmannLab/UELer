@@ -92,6 +92,12 @@ docs = [
     "mkdocs-material>=9.5",
     "mike>=2.1",
 ]
+# SpatialData stores and OME-Zarr images (run_viewer_spatialdata). Current
+# spatialdata releases need Python 3.12, so the extra installs nothing on older
+# Pythons and the rest of UELer is unaffected.
+spatialdata = [
+    "spatialdata>=0.8; python_version >= '3.12'",
+]
 
 # These become the "Project links" sidebar on the PyPI page. Absolute URLs only —
 # a release is browsed outside the repository, so nothing repo-relative works here.

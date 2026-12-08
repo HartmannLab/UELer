@@ -13,7 +13,13 @@ counterparts has been removed. Notebooks must import from ``ueler.*``.
 from importlib import import_module as _import_module
 from typing import TYPE_CHECKING, Any
 
-from .runner import load_bia_cell_table, load_cell_table, run_viewer, run_viewer_bia
+from .runner import (
+	load_bia_cell_table,
+	load_cell_table,
+	run_viewer,
+	run_viewer_bia,
+	run_viewer_spatialdata,
+)
 
 __all__ = [
 	"viewer",
@@ -22,6 +28,7 @@ __all__ = [
 	"display_ui",
 	"run_viewer",
 	"run_viewer_bia",
+	"run_viewer_spatialdata",
 	"load_cell_table",
 	"load_bia_cell_table",
 ]

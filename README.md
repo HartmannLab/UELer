@@ -159,6 +159,8 @@ For more details, see the [user guide](https://hartmannlab.github.io/UELer/lates
 
 - **The Marker Sets panel explains itself.** With no saved sets, a line under the dropdown says how to save the first one, and after each button it says what happened or why nothing did (no name, a name already taken, no channels selected). **Load**, **Update** and **Delete** stay greyed out until a set is chosen.
 
+- **SpatialData and OME-Zarr stores open directly.** `ueler.run_viewer_spatialdata(...)` takes a SpatialData object, a `.zarr` store (path, URL or `.zip`) or a plain OME-Zarr image: image elements become FOVs, labels become masks and the table becomes the cell table. It needs the optional `spatialdata` extra on Python 3.12; see [SpatialData and OME-Zarr](https://hartmannlab.github.io/UELer/latest/tutorials/spatialdata).
+
 _Earlier changes (v0.6.1 and before) are in the [update log](https://github.com/HartmannLab/UELer/blob/main/doc/log.md)._
 
 ## License

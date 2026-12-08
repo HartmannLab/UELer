@@ -9,7 +9,13 @@ from typing import Any, Callable, Optional, Protocol, Sequence, TYPE_CHECKING, U
 
 _logger = logging.getLogger(__name__)
 
-__all__ = ["run_viewer", "run_viewer_bia", "load_cell_table", "load_bia_cell_table"]
+__all__ = [
+	"run_viewer",
+	"run_viewer_bia",
+	"run_viewer_spatialdata",
+	"load_cell_table",
+	"load_bia_cell_table",
+]
 
 PathLike = Union[str, Path]
 
@@ -321,6 +327,177 @@ def run_viewer_bia(
 		# Attach before the display / after_all_plugins_loaded tail so the plugins
 		# are built once, against a viewer that already has cell data.
 		_attach_bia_cell_table(viewer, data_source, fovs=cell_table_fovs, force=False)
+
+	_finalise_viewer(
+		viewer,
+		auto_display=auto_display,
+		after_plugins=after_plugins,
+		display_callback=display_callback,
+	)
+	return viewer
+
+
+def _spatialdata_workspace(source: Any, local_dir: Optional[PathLike]) -> Path:
+	"""Resolve (and create) the local workspace for a SpatialData / OME-Zarr source.
+
+	Holds persistent ``.UELer`` state plus a ``cache/`` subtree (extracted masks,
+	downloaded archives). Defaults to ``~/.ueler/spatialdata/<name>-<hash>/``,
+	where the hash of the full path or URL keeps two stores with the same file
+	name apart.
+	"""
+
+	if local_dir is not None:
+		root = Path(local_dir).expanduser()
+	else:
+		import hashlib
+
+		if isinstance(source, (str, Path)):
+			token = str(source)
+			if "://" not in token:
+				token = str(Path(token).expanduser().resolve())
+		else:
+			token = str(getattr(source, "path", None) or "in_memory")
+		name = token.rstrip("/").split("/")[-1] or "store"
+		for suffix in (".zip", ".zarr", ".ome"):
+			if name.lower().endswith(suffix):
+				name = name[: -len(suffix)]
+		name = "".join(c if (c.isalnum() or c in "-_.") else "_" for c in name) or "store"
+		digest = hashlib.sha1(token.encode("utf-8")).hexdigest()[:8]
+		root = Path.home() / ".ueler" / "spatialdata" / f"{name}-{digest}"
+	(root / "cache").mkdir(parents=True, exist_ok=True)
+	return root
+
+
+def _apply_data_mapping(viewer: "ImageMaskViewer", keys: dict) -> None:
+	"""Point the Data-mapping fields at the columns a SpatialData table uses."""
+
+	ui = getattr(viewer, "ui_component", None)
+	for attribute, value in keys.items():
+		if not value:
+			continue
+		widget = getattr(ui, attribute, None)
+		if widget is not None:
+			try:
+				widget.value = value
+			except Exception:
+				_logger.debug("[runner] could not set %s to %r", attribute, value, exc_info=True)
+		setattr(viewer, attribute, value)
+	refresh = getattr(viewer, "refresh_data_mapping_options", None)
+	if callable(refresh):
+		refresh()
+
+
+def run_viewer_spatialdata(
+	source: Any,
+	*,
+	table: Optional[str] = None,
+	image_elements: Optional[Sequence[str]] = None,
+	cell_table: bool = True,
+	layer: Optional[str] = None,
+	obsm_keys: Optional[Sequence[str]] = None,
+	local_dir: Optional[PathLike] = None,
+	auto_display: bool = True,
+	after_plugins: bool = True,
+	viewer_factory: Optional[_ViewerFactory] = None,
+	display_callback: Optional[Callable[["ImageMaskViewer"], None]] = None,
+	**viewer_kwargs,
+) -> "ImageMaskViewer":
+	"""Open a SpatialData object or store, or a plain OME-Zarr image, in the viewer.
+
+	Needs the ``spatialdata`` extra (Python 3.12 or newer):
+	``pip install "ueler-viewer[spatialdata]"``.
+
+	Parameters
+	----------
+	source:
+		One of: an in-memory :class:`spatialdata.SpatialData` object; a local
+		path or URL of a SpatialData ``.zarr`` store; a ``.zip`` of one (local or
+		URL; downloaded and extracted into the workspace once); or a local path
+		of a plain OME-Zarr (OME-NGFF) image, which opens as one FOV with no masks
+		or table.
+	table:
+		The table element to use as the cell table. Default: the table that
+		annotates the FOVs' label elements.
+	image_elements:
+		Restrict the FOVs to these image elements. Default: every image element.
+	cell_table:
+		Attach the table (default ``True``). Its ``region_key`` becomes a ``fov``
+		column (``ueler_fov`` if the table has a ``fov`` column already), its
+		``instance_key`` the label key, and ``obsm['spatial']`` the X/Y keys.
+	layer, obsm_keys:
+		As for :func:`load_cell_table`: read ``adata.layers[layer]`` instead of
+		``X``; expose these ``obsm`` entries even when wide.
+	local_dir:
+		Override the local workspace (default ``~/.ueler/spatialdata/<name>-<hash>/``),
+		which holds the ``.UELer`` settings and the extracted mask files.
+
+	Every image element becomes one FOV; every label element that lines up with
+	an image (same pixel grid, or a pure scale of it) becomes a mask layer of
+	that FOV, named after the element without the ``<fov>_`` prefix. Elements
+	that would need a translation, rotation or affine to line up are skipped and
+	listed on ``viewer.data_source.skipped``.
+	"""
+
+	from .spatialdata_backend import (
+		OMEZarrDataSource,
+		SpatialDataSource,
+		is_ome_zarr,
+		is_spatialdata,
+		open_spatialdata,
+		resolve_zip,
+	)
+
+	_drop_removed_kwargs(viewer_kwargs, caller="run_viewer_spatialdata")
+	workspace = _spatialdata_workspace(source, local_dir)
+	cache_dir = workspace / "cache"
+
+	if not is_spatialdata(source):
+		token = str(source)
+		if token.lower().rstrip("/").endswith(".zip"):
+			source = resolve_zip(token, cache_dir)
+		elif "://" not in token:
+			path = Path(token).expanduser()
+			if not path.exists():
+				raise FileNotFoundError(f"'{path}' does not exist")
+			source = str(path)
+
+	data_source: object
+	if not is_spatialdata(source) and "://" not in str(source) and is_ome_zarr(source):
+		data_source = OMEZarrDataSource(source, cache_dir=cache_dir)
+	else:
+		data_source = SpatialDataSource(
+			open_spatialdata(source),
+			cache_dir=cache_dir,
+			image_elements=image_elements,
+			table=table,
+		)
+		if not data_source.list_fovs():
+			skipped = getattr(data_source, "skipped", {})
+			detail = "; ".join(f"{k}: {v}" for k, v in skipped.items())
+			raise ValueError(
+				"The SpatialData object has no image element UELer can show"
+				+ (f" ({detail})." if detail else ".")
+			)
+
+	factory: _ViewerFactory = viewer_factory or _load_viewer_factory()
+	viewer: "ImageMaskViewer" = factory(
+		str(workspace),
+		data_source=data_source,
+		**viewer_kwargs,
+	)
+
+	if cell_table and isinstance(data_source, SpatialDataSource):
+		adata, keys = data_source.cell_table()
+		if adata is None:
+			_logger.info("[runner] the SpatialData object has no table for these FOVs; opened images only.")
+		else:
+			anndata_kwargs = {}
+			if layer is not None:
+				anndata_kwargs["layer"] = layer
+			if obsm_keys is not None:
+				anndata_kwargs["obsm_keys"] = obsm_keys
+			viewer.set_cell_table(adata, **anndata_kwargs)
+			_apply_data_mapping(viewer, keys)
 
 	_finalise_viewer(
 		viewer,

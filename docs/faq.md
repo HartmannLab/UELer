@@ -11,6 +11,8 @@ multiplexed imaging platform (e.g. IMC) that produces per-channel TIFF files org
 subdirectories. It also loads **OME-TIFF** files and is compatible with data produced by
 [ark-analysis](https://github.com/angelolab/ark-analysis).
 
+With the optional `spatialdata` extra (Python 3.12) it also opens **SpatialData** stores and plain **OME-Zarr** images; see [SpatialData and OME-Zarr](tutorials/spatialdata.md).
+
 ### Do I need a cell table to use UELer?
 
 No — the cell table is optional. Without one, UELer runs as an image viewer: multi-channel rendering,
