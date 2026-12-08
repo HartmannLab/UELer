@@ -28,6 +28,9 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from .fov_reader import data_source as _data_source
+from .fov_reader import frame_index as _frame_index
+from .fov_reader import open_channels as _open_channels
 from .spatialdata_backend import _require_spatialdata
 
 logger = logging.getLogger(__name__)
@@ -356,67 +359,6 @@ def _scale_factors(shape: Sequence[int], chunk: int) -> List[int]:
     side = max(int(s) for s in shape)
     steps = int(math.ceil(math.log2(side / chunk))) if side > chunk else 0
     return [2] * steps
-
-
-def _data_source(viewer):
-    return getattr(viewer, "_data_source", None) or getattr(viewer, "data_source", None)
-
-
-def _frame_index(viewer, fov: str) -> int:
-    by_fov = getattr(viewer, "frame_index_by_fov", {}) or {}
-    return int(by_fov.get(fov, getattr(viewer, "current_frame_index", 0) or 0))
-
-
-def _open_channels(viewer, fov: str, channels: Optional[Sequence[str]]):
-    """``(names, arrays, close)`` of *fov* at full resolution, read lazily.
-
-    Uses a fresh reader rather than the viewer's caches, so the export leaves
-    the viewer's state, downsample factor and memory as they are.
-    """
-    from .data_loader import (
-        OMEFovWrapper,
-        load_channel_struct_fov,
-        load_one_channel_fov,
-    )
-
-    mode = getattr(viewer, "_fov_mode", "folder")
-    source = _data_source(viewer)
-    wrapper = None
-    names: List[str]
-    if mode == "ome-tiff":
-        path = viewer._ome_tiff_path(fov)
-        if path is None:
-            raise FileNotFoundError(f"no OME-TIFF file for FOV '{fov}'")
-        wrapper = OMEFovWrapper(path, ds_factor=1)
-    elif mode == "bia" and source is not None:
-        opened = source.open_fov(fov, 1)
-        if isinstance(opened, OMEFovWrapper):
-            wrapper = opened
-        else:
-            names = list(opened.keys())
-    else:
-        struct = load_channel_struct_fov(fov, viewer.base_folder)
-        if struct is None:
-            raise FileNotFoundError(f"no channel images for FOV '{fov}'")
-        names = list(struct.keys())
-
-    if wrapper is not None:
-        wrapper.set_downsample_factor(1)
-        wrapper.set_frame_index(_frame_index(viewer, fov))
-        names = list(wrapper.get_channel_names())
-
-    wanted = [n for n in names if channels is None or n in set(channels)]
-    arrays = []
-    for channel in wanted:
-        if wrapper is not None:
-            array = wrapper[channel]
-        elif mode == "bia":
-            array = source.load_channel(fov, channel, {}, compute_stats=False)
-        else:
-            array = load_one_channel_fov(fov, viewer.base_folder, {}, (channel,), compute_stats=False)
-        arrays.append(array)
-    close = getattr(wrapper, "close", None) or (lambda: None)
-    return wanted, arrays, close
 
 
 def _masks(viewer, fov: str) -> Dict[str, Any]:

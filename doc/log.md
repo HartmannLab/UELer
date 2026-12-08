@@ -1,4 +1,44 @@
 ### v0.6.2-beta1
+**Pixel clustering, phase 1: the method, without UI**
+
+- **Pixels could only be shown, not classified.** The Pixel annotations layer draws an integer class image per FOV, but the class image had to come from an external pipeline such as Pixie; the FlowSOM plugin clusters cell-table rows and needs a segmentation. Plan: `dev_note/issue_tracking/pixel_clustering.md`.
+- **New module `ueler/pixel_clustering.py`**, with no widgets. It follows Pixie's preprocessing order and defaults, read from the ark-analysis source:
+  - each channel divided by the 99th percentile of its non-zero pixels, per FOV, averaged over FOVs;
+  - a threshold at the 5th percentile of the scaled, unblurred channel sum;
+  - a Gaussian blur, σ 2;
+  - pixels at or below the threshold dropped;
+  - each pixel divided by its channel sum;
+  - each channel divided by the 99.9th percentile of its non-zero values;
+  - a 10 × 10 SOM (`pyFlowSOM.som`, one pass, learning rate 0.05 → 0.01, seed 42) on a 10 % sample of the kept pixels;
+  - every kept pixel assigned to its nearest node;
+  - node profiles z-scored, capped at ±3 and grouped by average-linkage hierarchical clustering into 20 classes by default, numbered by size.
+- **No pixel table.** Pixie writes every kept pixel × channel to a feather file per FOV. Here each FOV is read in tiles, with a margin equal to the blur's reach (`int(4σ + 0.5)`) so a tiled blur equals a whole-image blur, three times: for the percentiles, for the training sample, and to assign every pixel. What is kept is a `uint16` node image per FOV (0 = dropped pixel), per-node channel sums and counts, and a node → class lookup. A class image is `lut[node_image]`, so regrouping or moving a node rewrites the class images without recomputing anything.
+- **Assignment by matrix product.** The nearest node is found as `argmin(|n|² − 2 x·n)` with a matrix product. This is the same Euclidean rule as `pyFlowSOM.map_data_to_nodes` and identical on test data, but its speed does not depend on the data: on a 1024 × 1024, 40-channel synthetic FOV the assignment pass took 1.1 s instead of 8.1 s. pyFlowSOM is still used for training.
+- **Storage.** `<out_dir>/<fov>_<name>.tiff` is the class image, in the file pattern the Pixel annotations layer reads. `<out_dir>/<name>/nodes/<fov>.tiff` and `<out_dir>/<name>/model.json` hold the node images, the channels, every parameter, the percentiles, the SOM weights, the node profiles, the lookup and the class names. `PixelClusterResult.load`, `regroup`, `set_lut` and `set_class_names` work on a stored result. An existing result name is refused unless `overwrite=True`, which removes only that result's files.
+- **Viewer entry point.** `cluster_viewer_pixels(viewer, channels, fovs=None, name=..., n_classes=20, **params)` reads full-resolution channels through the viewer's data source and writes under `<dataset settings>/pixel_annotations/`. The viewer does not load that folder yet (phase 2).
+- **Shared channel reader.** The SpatialData export's private `_open_channels` moved to `ueler/fov_reader.py` as `open_channels`, used by both; the export imports it under its old name.
+- **Time and memory.** These figures come from synthetic sparse-count FOVs, with tiles of 512 (the default):
+  - 1024² × 20 channels: 1.6 s, peak 0.3 GB above the input;
+  - 1024² × 40 channels: 2.7 s, peak 0.6 GB;
+  - 2048² × 40 channels: 10.3 s, peak 0.8 GB;
+  - four 1024² × 40-channel FOVs: 9.4 s.
+
+  Tiles of 1024 doubled the peak memory without being faster.
+- **pyFlowSOM and numpy 2.** pyFlowSOM 0.1.16 has wheels for Python 3.10–3.12 on Linux, macOS arm64 and Windows, but its metadata asks for `numpy<2`, so a plain `pip install pyFlowSOM` downgrades numpy and breaks opencv and the SpatialData stack. Its compiled code runs on numpy 2.2 and 2.5, so it should be installed with `--no-deps`. The error message says so; the FlowSOM plugin's docs need the same note (phase 2).
+- **Tests:** a new `tests/test_pixel_clustering.py` (23 tests) covers:
+  - parameter defaults and refusals;
+  - tiled preprocessing and statistics equal to whole-image ones;
+  - a direct, whole-image implementation of the Pixie steps on two FOVs, matched step by step;
+  - an all-zero channel; channels of different sizes;
+  - class numbering by size, unused nodes and `class_profiles`;
+  - `nearest_nodes` against brute force and against `pyFlowSOM.map_data_to_nodes`;
+  - files where the annotation layer reads them; dropped pixels as 0;
+  - regrouping that leaves node images alone; a stored lookup and names surviving a reload;
+  - name refusal and overwrite; an in-memory run; too few pixels for the SOM; progress reports; the viewer opener's channel order;
+  - with the real pyFlowSOM, three marked regions recovered as three classes, and the same seed giving the same result.
+
+  The pipeline tests use a stand-in SOM, so they run without pyFlowSOM; only the last three are skipped without it. Full suite: 1757 tests OK on Python 3.12, and OK with 34 skipped on 3.10.
+
 **SpatialData export: table write-back and whole-dataset export**
 
 - **Results stayed inside UELer.** A store opened with `run_viewer_spatialdata` could be looked at and annotated, but the clusters, annotations and cell sets could not go back into it, and a dataset in the folder layout or as OME-TIFF could not be handed to scverse tools as SpatialData. Plan: `dev_note/issue_tracking/spatialdata_backend.md` (phase 2).
