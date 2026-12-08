@@ -61,9 +61,22 @@ def _import_spatialdata():
 
 @contextlib.contextmanager
 def _real_modules():
-    """Put the real file-reading modules in ``sys.modules`` for one test."""
-    with mock.patch.dict(sys.modules, _REAL_MODULES):
+    """Put the real file-reading modules in ``sys.modules`` for one test.
+
+    Only the stubbed entries are swapped and put back. ``mock.patch.dict``
+    would also drop every module imported during the test, and a later import
+    of one of those would build a second copy whose classes no longer match.
+    """
+    previous = {name: sys.modules.get(name) for name in _REAL_MODULES}
+    sys.modules.update(_REAL_MODULES)
+    try:
         yield
+    finally:
+        for name, module in previous.items():
+            if module is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = module
 
 
 try:  # pragma: no cover - depends on the environment

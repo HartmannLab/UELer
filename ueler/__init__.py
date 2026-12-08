@@ -29,11 +29,13 @@ __all__ = [
 	"run_viewer",
 	"run_viewer_bia",
 	"run_viewer_spatialdata",
+	"export_spatialdata",
+	"write_spatialdata_table",
 	"load_cell_table",
 	"load_bia_cell_table",
 ]
 
-__version__ = "0.6.2a1"
+__version__ = "0.6.2b1"
 
 
 def __getattr__(name: str) -> Any:
@@ -52,6 +54,10 @@ def __getattr__(name: str) -> Any:
 	if name in {"ImageMaskViewer", "create_widgets", "display_ui"}:
 		return getattr(_import_module("ueler.viewer"), name)
 
+	if name in {"export_spatialdata", "write_spatialdata_table"}:
+		# Lazy like the viewer: the export pulls in the image readers.
+		return getattr(_import_module("ueler.spatialdata_export"), name)
+
 	raise AttributeError(f"module 'ueler' has no attribute '{name}'")
 
 
@@ -62,3 +68,4 @@ def __dir__() -> list[str]:
 if TYPE_CHECKING:  # pragma: no cover - for static type checkers only
 	from ueler.viewer import ImageMaskViewer, create_widgets, display_ui  # noqa: F401
 	from ueler import viewer as viewer  # noqa: F401
+	from ueler.spatialdata_export import export_spatialdata, write_spatialdata_table  # noqa: F401

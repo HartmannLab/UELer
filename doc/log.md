@@ -1,4 +1,33 @@
-### v0.6.2-alpha1
+### v0.6.2-beta1
+**SpatialData export: table write-back and whole-dataset export**
+
+- **Results stayed inside UELer.** A store opened with `run_viewer_spatialdata` could be looked at and annotated, but the clusters, annotations and cell sets could not go back into it, and a dataset in the folder layout or as OME-TIFF could not be handed to scverse tools as SpatialData. Plan: `dev_note/issue_tracking/spatialdata_backend.md` (phase 2).
+- **New module `ueler/spatialdata_export.py`**, with both functions taking the viewer: it already knows every layout UELer reads, the masks, the cell table with the plugins' columns, the data-mapping keys and the map descriptors, so nothing is discovered twice. `ueler.export_spatialdata` and `ueler.write_spatialdata_table` resolve lazily, so `import ueler` still loads no image reader.
+- **`write_spatialdata_table(viewer, *, name=None, path=None, cell_sets=True, overwrite=False)`** builds a table from the stored one (same `X`, `var`, `obsm`, `layers`, `obs_names` and `spatialdata_attrs`) and adds every `obs` column the viewer added or changed. UELer's own FOV column is left out, because `region_key` holds the same information. By default it writes a new element, `<table>_ueler`, into the same object and its store; the stored table is not touched. A name in use, the original's included, is refused unless `overwrite=True`; replacing a stored table deletes the old element first, because `write_element` will not overwrite inside the store it reads from. `path=` ending in `.h5ad` or `.zarr` writes the table on its own.
+- **Cell sets as columns.** Each saved set becomes a boolean `obs` column `cellset_<name>`; a child set becomes `cellset_<parent>_<child>`, and ★ favourites become `cellset_<parent>_favourites`. Rows are matched on `(fov, label)` as the Cell sets plugin does. Each set's name, parent, tags, note, cell count, matched rows and unmatched cells go into `uns["ueler_cell_sets"]` as JSON. When no set was ever saved, no settings folder is created.
+- **`export_spatialdata(viewer, path, *, fovs, channels, masks, cell_table, cell_sets, chunk=1024, overwrite)`** writes a new store:
+  - **Images:** one image element per FOV, `(c, y, x)` with the channel names as `c`, in the source dtype, chunked `(1, chunk, chunk)`, with factor-2 pyramid levels down to about `chunk`. Channels are read lazily through a fresh reader (folder, OME-TIFF or data source) rather than the viewer's caches.
+  - **Labels:** one label element per mask layer, `<fov>_<mask>`, read from disk, so labels hidden for display are exported as they are.
+  - **Table:** restricted to the exported FOVs and annotating the **Mask key:** labels (`region_key="region"`, `instance_key` = **Label key:**), with `obsm["spatial"]` from **X key:**/**Y key:** when it is missing. Rows left out are counted in the returned `notes`.
+  - **Map positions:** a FOV placed by a map descriptor also gets a scale-then-translation, in µm, to a coordinate system named after its slide. The identity to `global` stays, since the reader aligns labels to images on that pixel grid.
+  - **Skipped, not failed:** a FOV whose channels differ in size, or a mask that does not match its image, is skipped and listed in `skipped`.
+- **Names SpatialData accepts.** Element names and table column names (`obs` and `var`) may only use letters, digits, `_`, `-` and `.`. `safe_name` maps every other run of characters to `_` and keeps names unique case-insensitively. Renamed columns are recorded in `uns["ueler_renamed_columns"]` and renamed FOVs in `uns["ueler_fov_names"]`; the FOV column follows the element names, so a renamed FOV has one name throughout the store. Object columns are written as categories, or as numbers when every value is numeric, so mixed text and missing values do not break the AnnData writer.
+- **Reader: a store UELer wrote reopens with its own FOV column.** `SpatialDataSource.cell_table` now reuses an existing `fov` column when it already holds the FOV each row's region maps to, instead of adding `ueler_fov` beside it. It records the column it added in `SpatialDataSource.fov_column`, so the write-back knows what to leave out.
+- **`ImageMaskViewer._ome_tiff_path`:** the OME-TIFF lookup in `load_fov` became a method of its own, so the export can open a FOV's file without going through the viewer's cache.
+- **Tests:** a new `tests/test_spatialdata_export.py` (10 tests) covers:
+  - name rules;
+  - write-back into a written store, with the original element unchanged;
+  - refusal and overwrite;
+  - `.h5ad` and `.zarr` table-only output;
+  - cell sets with a ★ favourites child and an unmatched cell;
+  - no settings folder when no set was saved;
+  - a folder-layout round trip: two FOVs, one with a space in its name; two mask layers; a CSV-style table with a row outside the exported FOVs; a map position. Each is reopened through `SpatialDataSource`, checking channels, pyramid, dtype, transformation, regions, cell-set column and masks;
+  - restriction by FOV and channel, and refusals;
+  - a mismatched mask that is skipped.
+  
+  The `_real_modules()` test helper now swaps only the stubbed `sys.modules` entries; `mock.patch.dict` also dropped modules imported during a test, and their re-import produced classes that no longer matched. Full suite: 1734 tests OK on Python 3.12, and OK with 34 skipped (the SpatialData tests) on 3.10. A manual run on the public MIBI-TOF sample checked three things. Write-back left the original table unchanged and added `table_ueler` next to it. A second write without `overwrite` was refused. Exporting and reopening gave identical pixels for all three FOVs, the same `labels` layer and all 3309 rows, with `fov` as **Fov key:**.
+- **Docs:** `docs/tutorials/spatialdata.md` has a new Export section (write-back, table-only files, whole-dataset export, name rules), with the FAQ line, the README New Update and the demo notebook to match.
+
 **SpatialData and OME-Zarr input (read-only): `run_viewer_spatialdata`**
 
 - **UELer could not open the scverse formats.** A SpatialData store, or a plain OME-Zarr image, had to be converted to the folder layout or to OME-TIFF first. Plan: `dev_note/issue_tracking/spatialdata_backend.md` (phase 1).
@@ -13,6 +42,7 @@
 - **Docs and demo:** new page `docs/tutorials/spatialdata.md` (install on 3.12, open, the mapping, the limits), linked from the FAQ, the install page and the navigation; notebook `script/run_ueler_spatialdata.ipynb` (un-ignored in `.gitignore`).
 - **Tests:** `tests/test_spatialdata_backend.py` (26: the wrapper's levels, slices, frames and names; FOV and label discovery, layer names, mask extraction read back by `load_masks_for_fov`, the skipped translated and unmatched labels, the resampled coarse label, the table's FOV column and keys, a written store, a plain OME-Zarr image, the runner with a fake viewer, zip extraction, the workspace naming). They build their stores with SpatialData's own models and skip without `spatialdata`; they lift the test bootstrap's stub modules while importing it. Full suite: 1724 tests OK on Python 3.12 with `spatialdata` 0.9, and OK on Python 3.10 with the 25 SpatialData tests skipped.
 
+### v0.6.2-alpha1
 **Marker Sets panel: a hint line for the empty state and for each button's result**
 
 - **An empty panel said nothing.** A dataset without saved marker sets showed an empty **Marker Set:** dropdown, with nothing to say that sets are made with **Save Marker Set**. Every button reported only to the logger, so a Save with no name, a taken name or no channels did nothing visible, and Load, Update and Delete were clickable with no set chosen.

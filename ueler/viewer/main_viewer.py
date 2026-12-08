@@ -2674,6 +2674,19 @@ class ImageMaskViewer:
             display_max = float(ch_max)
             merge_channel_max(channel_name, self.channel_max_values, display_max, dtype_limit)
 
+    def _ome_tiff_path(self, fov_name):
+        """The OME-TIFF file of *fov_name* in ``base_folder``, or ``None``."""
+        for pattern in (
+            f"{fov_name}.ome.tif*",
+            f"{fov_name}.ome.tiff*",
+            f"{fov_name}.tif",
+            f"{fov_name}.tiff",
+        ):
+            matches = sorted(glob.glob(os.path.join(self.base_folder, pattern)))
+            if matches:
+                return matches[0]
+        return None
+
     def load_fov(self, fov_name, requested_channels=None, frame_index=None):
         """Load images and masks for a FOV into the cache."""
         target_frame_index = self.frame_index_by_fov.get(
@@ -2682,25 +2695,8 @@ class ImageMaskViewer:
         )
 
         if self._fov_mode == "ome-tiff" and fov_name not in self.image_cache:
-            candidates: List[str] = []
-            for pattern in (
-                f"{fov_name}.ome.tif*",
-                f"{fov_name}.ome.tiff*",
-                f"{fov_name}.tif",
-                f"{fov_name}.tiff",
-            ):
-                candidates.extend(glob.glob(os.path.join(self.base_folder, pattern)))
-
-            dedup = []
-            seen_candidates = set()
-            for path in candidates:
-                if path in seen_candidates:
-                    continue
-                dedup.append(path)
-                seen_candidates.add(path)
-
-            if dedup:
-                path = dedup[0]
+            path = self._ome_tiff_path(fov_name)
+            if path is not None:
                 wrapper = OMEFovWrapper(path, ds_factor=self.current_downsample_factor)
                 wrapper.set_frame_index(target_frame_index)
                 self.image_cache[fov_name] = wrapper

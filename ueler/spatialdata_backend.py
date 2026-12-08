@@ -457,6 +457,8 @@ class SpatialDataSource(_ZarrSourceBase):
 
         # label element -> (fov, mask layer name, (sy, sx) label-to-image scale)
         self.label_map: Dict[str, Tuple[str, str, Tuple[float, float]]] = {}
+        #: The FOV column :meth:`cell_table` added to ``obs`` (``None`` before it runs).
+        self.fov_column: Optional[str] = None
         self._assign_labels()
         self.table_name = self._choose_table(table)
 
@@ -619,9 +621,18 @@ class SpatialDataSource(_ZarrSourceBase):
             column = f"ueler_{column}"
         if region_key and region_key in obs.columns:
             region_to_fov = {name: fov for name, (fov, _, _) in self.label_map.items()}
-            obs[column] = (
-                obs[region_key].astype(str).map(region_to_fov).astype("category")
-            )
+            derived = obs[region_key].astype(str).map(region_to_fov)
+            existing = obs.get(fov_column)
+            if (
+                existing is not None
+                and fov_column != region_key
+                and existing.astype(str).equals(derived.astype(str))
+            ):
+                # The table already says which FOV each row is on, in the same
+                # names (a store UELer exported): use it rather than add a copy.
+                column = fov_column
+            else:
+                obs[column] = derived.astype("category")
             layers = Counter(
                 self.label_map[r][1]
                 for r in obs[region_key].astype(str).unique()
@@ -633,6 +644,8 @@ class SpatialDataSource(_ZarrSourceBase):
         elif len(self._fovs) == 1:
             obs[column] = self._fovs[0]
             keys["fov_key"] = column
+        if keys["fov_key"] == column and column != region_key and column not in source.obs.columns:
+            self.fov_column = column
         if instance_key and instance_key in obs.columns:
             keys["label_key"] = instance_key
 
