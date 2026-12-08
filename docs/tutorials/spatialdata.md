@@ -40,7 +40,7 @@ viewer = ueler.run_viewer_spatialdata(
 viewer = ueler.run_viewer_spatialdata("data/image.ome.zarr")
 ```
 
-The notebook `script/run_ueler_spatialdata.ipynb` runs the third example, using the public MIBI-TOF sample (about 8 MB).
+The notebook `script/run_ueler_spatialdata.ipynb` runs the third example, using the public MIBI-TOF sample (about 8 MB). The image in that sample is a 3-channel RGB rendering whose channels the store itself names `0`, `1` and `2`; the 36 measured markers (CD3, CD8, Ki67, …) are in its table only, so they appear in the plots and the Gallery but not as image channels. The sample also gives no physical pixel size, so the scale bar uses UELer's default **Pixel Size (nm):** until you set it.
 
 Useful options:
 

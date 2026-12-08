@@ -2599,9 +2599,11 @@ class ImageMaskViewer:
             return
 
         self.current_downsample_factor = factor
-        if self._fov_mode != "ome-tiff":
-            return
 
+        # Every pyramid wrapper follows the factor, whichever source opened it:
+        # local OME-TIFF, a BIA OME-TIFF study or a Zarr store (data-source
+        # mode runs as "bia"). A wrapper left at its opening factor serves a
+        # smaller array than the renderer expects.
         for resource in self.image_cache.values():
             if isinstance(resource, OMEFovWrapper):
                 resource.set_downsample_factor(factor)
