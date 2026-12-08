@@ -71,6 +71,7 @@ Useful options:
 ## Limits
 
 - **Alignment.** A label element is shown only if it lies on its image's pixel grid, or on a scaled copy of it (a lower-resolution label is enlarged to the image). A label that needs a translation, rotation or other affine transformation to line up is skipped rather than drawn in the wrong place; `viewer.data_source.skipped` lists every skipped element and why.
+- **Labels that are not cells** are shown. Some segmentations label the background or other non-cell regions instead of leaving them 0, and the table has no row for them; in the MIBI-TOF sample, one such label covers half of `point16_image`. UELer keeps them by default and asks whether to hide them when the mask is shown; see [the Masks section](user-interface.md#masks).
 - **Shapes and points** (polygons, circles, transcripts) are not shown.
 - **Map mode** does not yet use the store's coordinate systems to place FOVs side by side.
 - **Masks are extracted once per FOV.** When you first open a FOV its labels are written at full resolution to `<local_dir>/cache/masks_flat/`, which is cleared at the next start.

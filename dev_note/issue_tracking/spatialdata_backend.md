@@ -117,7 +117,7 @@ flowchart LR
 
 ## **Update Summary: phase 1, read-only SpatialData and OME-Zarr input (uncommitted)**
 
-Phase 1 steps 1–6, built as planned with the changes below. Everything plugs into `ImageMaskViewer(data_source=...)`; the one viewer change is the downsample fix below.
+Phase 1 steps 1–6, built as planned with the changes below. Everything plugs into `ImageMaskViewer(data_source=...)`; the viewer changes are the downsample fix and the labels-without-a-row notice below.
 
 ---
 
@@ -140,6 +140,8 @@ Phase 1 steps 1–6, built as planned with the changes below. Everything plugs i
   `on_downsample_factor_changed` only updated cached `OMEFovWrapper`s when `_fov_mode == "ome-tiff"`; data sources run as `"bia"`, so a Zarr (or BIA OME-TIFF) wrapper kept its opening factor and served the 1/8 level into a full-resolution view (image in one corner, the rest black). The mode check is removed. This is the one viewer change in phase 1.
 - **The MIBI-TOF sample's image is not the marker stack:**  
   its image element is 3-channel uint8 with `omero` labels `0`, `1`, `2`, and its coordinate units are `unit`; the 36 markers are only in the table. UELer shows what the store declares. A demo of marker channels needs another public store (open item).
+- **Labels without a table row (user decision, 2026-12-08):**  
+  the MIBI-TOF sample labels its background (and other large non-cell regions) as labels of their own, which the table leaves out. Filtering them out at extraction was proposed and rejected: a mask may be loaded only for display, and which labels to show is the user's call. Instead the viewer flags it when the Mask key layer is shown and offers Hide / Keep (`ueler/viewer/untabled_labels.py`). It is generic, not SpatialData-specific: any data source with a cell table gets it.
 - **Tests and the bootstrap:**  
   `tests/bootstrap.py` replaces `skimage`, `dask`, `tifffile` and others with stubs, which `spatialdata` cannot import. The test module removes those stubs from `sys.modules` while importing `spatialdata`, keeps the real modules it loaded, puts the stubs back, and patches the real file modules in only for the two tests that write and read TIFFs.
 
@@ -152,6 +154,7 @@ Phase 1 steps 1–6, built as planned with the changes below. Everything plugs i
 - `pyproject.toml` — the `spatialdata` extra.
 - `tests/test_spatialdata_backend.py` — new, 26 tests.
 - `ueler/viewer/main_viewer.py`, `tests/test_downsample_sync.py` — the downsample factor reaches every cached pyramid wrapper.
+- `ueler/viewer/untabled_labels.py`, `ueler/viewer/main_viewer.py`, `tests/test_untabled_labels.py`, `docs/tutorials/user-interface.md` — the notice about labels without a table row.
 - `script/run_ueler_spatialdata.ipynb`, `.gitignore` — demo notebook, un-ignored.
 - `docs/tutorials/spatialdata.md`, `mkdocs.yml`, `docs/faq.md`, `docs/installation.md` — new page and links.
 - `dev_note/topic_ome_tiff_loading.md`, `doc/log.md`, `README.md`.
@@ -163,4 +166,4 @@ Phase 1 steps 1–6, built as planned with the changes below. Everything plugs i
 python -m unittest tests.test_spatialdata_backend   # in the Python 3.12 env with spatialdata
 python -m unittest discover -s tests -t .           # both envs
 ```
-- ✅ Python 3.12 / spatialdata 0.9: 1713 tests OK. Python 3.10: 1713 tests OK, 25 SpatialData tests skipped.
+- ✅ Python 3.12 / spatialdata 0.9: 1724 tests OK. Python 3.10: 1724 tests OK, 25 SpatialData tests skipped.

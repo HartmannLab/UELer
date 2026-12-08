@@ -19,6 +19,14 @@ import cv2
 from collections import OrderedDict
 from types import SimpleNamespace
 from ipywidgets import IntText, Output, Dropdown, FloatSlider, Checkbox, Button, HTML, VBox, HBox, Layout, Widget
+from ueler.viewer.untabled_labels import (
+    HIDE as UNTABLED_HIDE,
+    KEEP as UNTABLED_KEEP,
+    MAX_CHECK_PIXELS as UNTABLED_MAX_PIXELS,
+    UntabledLabelsNotice,
+    keep_only_labels,
+    untabled_summary,
+)
 from IPython.display import display
 import pandas as pd
 # Import modules
@@ -1161,6 +1169,7 @@ class ImageMaskViewer:
 
         masks_dict = load_masks_for_fov(fov_name, self.masks_folder, self.mask_names_set)
         if masks_dict:
+            masks_dict = self._apply_untabled_label_choice(fov_name, masks_dict)
             self.mask_cache[fov_name] = masks_dict
             self.mask_cache.move_to_end(fov_name)
 
@@ -2876,6 +2885,122 @@ class ImageMaskViewer:
             self._update_grid_display(self.current_downsample_factor)
 
         self.inform_plugins('on_fov_change')
+        check_untabled = getattr(self, "check_untabled_labels", None)
+        if callable(check_untabled):
+            check_untabled()
+
+    # ------------------------------------------------------------------
+    # Mask labels with no cell-table row (see ueler/viewer/untabled_labels.py)
+    # ------------------------------------------------------------------
+
+    def _untabled_labels_notice(self):
+        notice = getattr(self, "_untabled_notice", None)
+        if notice is None:
+            try:
+                import ipywidgets as _widgets
+
+                notice = UntabledLabelsNotice(_widgets, self._on_untabled_label_choice)
+            except Exception:
+                logger.debug("[masks] could not build the untabled-labels notice.", exc_info=True)
+                return None
+            self._untabled_notice = notice
+        return notice
+
+    def _table_labels_for_fov(self, fov_name):
+        """Label values of the cell-table rows of *fov_name*, or ``None`` without a usable table."""
+        table = getattr(self, "cell_table", None)
+        fov_key = getattr(self, "fov_key", None)
+        label_key = getattr(self, "label_key", None)
+        if table is None or not fov_key or not label_key:
+            return None
+        try:
+            if fov_key not in table.columns or label_key not in table.columns:
+                return None
+            rows = table.loc[table[fov_key].astype(str) == str(fov_name), label_key]
+        except Exception:
+            logger.debug("[masks] could not read the table labels of %s.", fov_name, exc_info=True)
+            return None
+        return rows.to_numpy()
+
+    def _apply_untabled_label_choice(self, fov_name, masks_dict):
+        """Hide the labels with no table row in the layers the user chose to hide them in."""
+        decisions = getattr(self, "_untabled_decisions", {})
+        hidden = [name for name, choice in decisions.items() if choice == UNTABLED_HIDE and name in masks_dict]
+        if not hidden:
+            return masks_dict
+        labels = self._table_labels_for_fov(fov_name)
+        if labels is None:
+            return masks_dict
+        masks_dict = dict(masks_dict)
+        for name in hidden:
+            if masks_dict[name] is not None:
+                masks_dict[name] = keep_only_labels(masks_dict[name], labels)
+        return masks_dict
+
+    def check_untabled_labels(self):
+        """Ask about the Mask key layer's labels that have no cell-table row, when it is shown.
+
+        Only the layer named by the Mask key is checked, and only while its
+        checkbox is ticked and the user has not answered for it yet.
+        """
+        notice = getattr(self, "_untabled_notice", None)
+        if notice is None or not getattr(self, "masks_available", False):
+            return
+        mask_name = getattr(self, "mask_key", None)
+        decision = getattr(self, "_untabled_decisions", {}).get(mask_name)
+        controls = getattr(getattr(self, "ui_component", None), "mask_display_controls", {}) or {}
+        checkbox = controls.get(mask_name)
+        if checkbox is None or not checkbox.value:
+            notice.clear()
+            return
+        if decision == UNTABLED_HIDE:
+            notice.confirm_hidden(mask_name)
+            return
+        if decision == UNTABLED_KEEP:
+            notice.clear()
+            return
+        try:
+            fov_name = self.ui_component.image_selector.value
+            labels = self._table_labels_for_fov(fov_name)
+            mask = self.mask_cache.get(fov_name, {}).get(mask_name)
+            if labels is None or mask is None:
+                notice.clear()
+                return
+            if int(np.prod(getattr(mask, "shape", (0,)))) > UNTABLED_MAX_PIXELS:
+                logger.info("[masks] %s in %s is too large to check for labels without a table row.", mask_name, fov_name)
+                notice.clear()
+                return
+            untabled, total, largest = untabled_summary(mask, labels)
+        except Exception:
+            logger.debug("[masks] untabled-label check failed.", exc_info=True)
+            notice.clear()
+            return
+        if untabled:
+            notice.ask(mask_name, untabled, total, largest)
+        else:
+            notice.clear()
+
+    def _on_untabled_label_choice(self, choice):
+        notice = getattr(self, "_untabled_notice", None)
+        mask_name = getattr(notice, "mask_name", None) or getattr(self, "mask_key", None)
+        if not mask_name:
+            return
+        decisions = getattr(self, "_untabled_decisions", None)
+        if decisions is None:
+            decisions = self._untabled_decisions = {}
+        previous = decisions.get(mask_name)
+        # "show" undoes a hide and, like "keep", stops the question for this layer.
+        decisions[mask_name] = UNTABLED_KEEP if choice == "show" else choice
+        if (previous == UNTABLED_HIDE) != (decisions[mask_name] == UNTABLED_HIDE):
+            # Reload every cached FOV's masks so the choice applies everywhere.
+            self.mask_cache.clear()
+            self.edge_masks_cache.clear()
+            self.label_masks_cache.clear()
+            fov_name = self.ui_component.image_selector.value
+            if fov_name:
+                self._load_masks_into_cache(fov_name)
+            self.update_display(self.current_downsample_factor)
+        self.check_untabled_labels()
 
     def _load_selected_fov_and_controls(self):
         """Load the FOV chosen in the selector and rebuild the controls for it."""
@@ -3124,6 +3249,11 @@ class ImageMaskViewer:
         new_key = change['new']
         setattr(self, key_name, new_key)
         logger.info(f"{key_name} set to '{new_key}'.")
+        if key_name in ('mask_key', 'fov_key', 'label_key'):
+            # The question about labels without a table row depends on all three.
+            check_untabled = getattr(self, "check_untabled_labels", None)
+            if callable(check_untabled):
+                check_untabled()
 
     def _restore_pixel_size_widget(self) -> None:
         widget = getattr(self.ui_component, "pixel_size_inttext", None)
@@ -3655,6 +3785,7 @@ class ImageMaskViewer:
                         style={'description_width': 'auto'}
                     )
                     display_checkbox.observe(lambda change, mn=mask_name: self.update_display(self.current_downsample_factor), names='value')
+                    display_checkbox.observe(lambda change, mn=mask_name: self.check_untabled_labels(), names='value')
                     self.ui_component.mask_display_controls[mask_name] = display_checkbox
 
                 # Dropdown to select mask color
@@ -3703,6 +3834,9 @@ class ImageMaskViewer:
                 mask_widgets.append(mask_control)
 
         if mask_widgets:
+            notice = self._untabled_labels_notice()
+            if notice is not None:
+                mask_widgets.append(notice.box)
             self.ui_component.mask_controls_box.children = tuple(mask_widgets)
         elif self.masks_available:
             self.ui_component.mask_controls_box.children = (

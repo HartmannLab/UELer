@@ -161,6 +161,8 @@ For more details, see the [user guide](https://hartmannlab.github.io/UELer/lates
 
 - **SpatialData and OME-Zarr stores open directly.** `ueler.run_viewer_spatialdata(...)` takes a SpatialData object, a `.zarr` store (path, URL or `.zip`) or a plain OME-Zarr image: image elements become FOVs, labels become masks and the table becomes the cell table. It needs the optional `spatialdata` extra on Python 3.12; see [SpatialData and OME-Zarr](https://hartmannlab.github.io/UELer/latest/tutorials/spatialdata).
 
+- **Labels the cell table does not list are flagged, not dropped.** When the mask linked to the cell table is shown and some of its labels have no table row (often the background, labelled as a region of its own), a note under the mask controls offers to hide them or keep them.
+
 _Earlier changes (v0.6.1 and before) are in the [update log](https://github.com/HartmannLab/UELer/blob/main/doc/log.md)._
 
 ## License

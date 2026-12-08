@@ -55,6 +55,7 @@ A separate accordion section, present **only when `masks_folder` contained reada
 - **Mask &lt;name&gt;** dropdowns + enable checkboxes — one row per mask layer, each with a single
   uniform colour.
 - **Mask outline px:** — outline thickness, applied to every mask layer.
+- **Labels with no cell-table row** — when the mask named by the **Mask key:** is shown and the FOV has labels the cell table has no row for, a note under the mask rows says how many and how much of the image the largest covers (a label that covers much of the image is usually the background, labelled as a region of its own). **Hide them** sets those labels to 0 in every FOV, so they are neither drawn nor clickable; **Show them** undoes it. **Keep** leaves every label shown and stops asking for that mask. The choice lasts for the session. Other mask layers are not checked: they are not linked to the table, and a layer loaded only for display keeps all its labels.
 
 For per-class fill/outline, opacity, continuous colour scales, and saved palettes, use the
 **Mask painter** plugin instead.

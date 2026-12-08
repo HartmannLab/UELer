@@ -385,6 +385,9 @@ def _apply_data_mapping(viewer: "ImageMaskViewer", keys: dict) -> None:
 	refresh = getattr(viewer, "refresh_data_mapping_options", None)
 	if callable(refresh):
 		refresh()
+	check_untabled = getattr(viewer, "check_untabled_labels", None)
+	if callable(check_untabled):
+		check_untabled()
 
 
 def run_viewer_spatialdata(
