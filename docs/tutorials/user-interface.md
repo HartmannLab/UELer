@@ -67,13 +67,14 @@ input, and **Load / Save / Update / Delete Marker Set** buttons. **Delete Marker
 
 ### Pixel annotations
 
-Also its own accordion section, visible when `annotations_folder` contains valid rasters:
+Its own accordion section, always present. A pixel annotation is a class image per FOV (`<fov>_<name>.tiff`, one integer class per pixel). Until there is one, the section explains how to add it; see [Pixel Annotations and Pixel Clustering](pixel-clustering.md).
 
 - **Show annotation** — toggle the annotation overlay.
 - **Annotation:** — choose which annotation to display.
 - **Fill alpha:** — overlay transparency.
 - **Legend labels:** — show class IDs or text labels.
 - **Edit palette…** — customize per-class colors (with save/load of `.pixelannotations.json` sets).
+- **Add pixel annotations** — pick a folder of `<fov>_<name>.tiff` class images and click **Add folder** to show them without restarting the viewer. From the notebook, `viewer.add_pixel_annotations(...)` also takes arrays.
 
 ### Advanced Settings
 
@@ -141,9 +142,10 @@ A button with **✓** shows the selection already, through a link box or an earl
 
 Plugins appear as an accordion. **Which plugins load depends on whether a cell table is present:**
 
-- **Without a cell table**, only these two load — both work on images alone:
+- **Without a cell table**, only these three load — all work on images alone:
     - **ROI manager** — capture, tag, draw, and browse regions of interest. See [Regions of Interest](roi-manager.md).
     - **Batch export** — export FOVs, ROIs, and single-cell crops. See [Batch Export](export.md).
+    - **Pixel clustering** — classify pixels by their marker profiles, in the background, and name the classes. See [Pixel Annotations and Clustering](pixel-clustering.md).
 - **With a cell table loaded**, the analytical plugins also appear:
     - **Histogram** — linked per-channel distributions. See [Scatter & Histogram](scatter-histogram.md).
     - **Gallery** — thumbnails of the currently selected cells.

@@ -115,20 +115,21 @@ def _whole_fov(arrays, shape, params, stats):
     """Concatenate the tiles back into ``(keep, rows)`` in row-major pixel order."""
     height, width = shape
     keep_image = np.zeros((height, width), dtype=bool)
-    rows_image = np.zeros((height, width, len(arrays)), dtype=np.float64)
+    n_channels = len(params.channels)
+    rows_image = np.zeros((height, width, n_channels), dtype=np.float64)
     for ys, xs, keep, rows in pc._blocks(arrays, shape, params, stats):
         tile_keep = keep.reshape(ys.stop - ys.start, xs.stop - xs.start)
         keep_image[ys, xs] = tile_keep
-        tile_rows = np.zeros((tile_keep.size, len(arrays)))
+        tile_rows = np.zeros((tile_keep.size, n_channels))
         tile_rows[keep] = rows
-        rows_image[ys, xs] = tile_rows.reshape(tile_keep.shape + (len(arrays),))
+        rows_image[ys, xs] = tile_rows.reshape(tile_keep.shape + (n_channels,))
     return keep_image, rows_image
 
 
 class ParamsTests(unittest.TestCase):
     def test_defaults_are_pixies(self):
         params = pc.PixelClusterParams(channels=["A", "B"])
-        self.assertEqual(params.channels, ("A", "B"))
+        self.assertEqual(params.channel_names, ("A", "B"))
         self.assertEqual((params.blur_sigma, params.channel_quantile, params.threshold_quantile), (2.0, 0.99, 0.05))
         self.assertEqual((params.post_quantile, params.subset_fraction), (0.999, 0.1))
         self.assertEqual((params.xdim, params.ydim, params.rlen), (10, 10, 1))
@@ -368,10 +369,50 @@ class PipelineTests(unittest.TestCase):
     def test_progress_reports_each_pass_and_fov(self):
         seen = []
         self._run(progress=lambda stage, done, total, fov: seen.append((stage, done, total, fov)))
+        per_fov = lambda stage: [(stage, i + 1, 2, fov) for i, fov in enumerate(self.images)]
         self.assertEqual(
             seen,
-            [(stage, i + 1, 2, fov) for stage in ("statistics", "sample", "assign") for i, fov in enumerate(self.images)],
+            per_fov("statistics") + per_fov("sample") + [("train", 0, 1, ""), ("train", 1, 1, "")] + per_fov("assign"),
         )
+
+    def test_a_run_stopped_by_its_progress_callback_leaves_no_files(self):
+        class Stop(Exception):
+            pass
+
+        def stop_while_assigning(stage, done, total, fov):
+            if stage == "assign" and done == 1:
+                raise Stop()
+
+        with self.assertRaises(Stop):
+            self._run(progress=stop_while_assigning)
+        self.assertEqual(list(self.root.iterdir()), [])
+        self.assertEqual(pc.list_results(self.root), [])
+        self._run(name="kept")
+        self.assertEqual(pc.list_results(self.root), ["kept"])
+
+    def test_a_stopped_replacement_keeps_the_earlier_result(self):
+        first = self._run()
+        before = {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+        def stop(stage, done, total, fov):
+            if stage == "assign":
+                raise KeyboardInterrupt()
+
+        with self.assertRaises(KeyboardInterrupt):
+            self._run(overwrite=True, progress=stop)
+        after = {p.relative_to(self.root): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        self.assertEqual(after, before)
+        self.assertEqual(pc.PixelClusterResult.load(self.root, "pixel_clusters").fovs, first.fovs)
+
+    def test_a_stale_staging_folder_is_ignored_and_replaced(self):
+        stale = self.root / f"{pc.STAGING_PREFIX}pixel_clusters"
+        (stale / "pixel_clusters").mkdir(parents=True)
+        (stale / "fovA_pixel_clusters.tiff").write_bytes(b"junk")
+        self.assertEqual(pc.list_results(self.root), [])
+        result = self._run()
+        self.assertFalse(stale.exists())
+        self.assertEqual(result.store.root, self.root)
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), ["fovA_pixel_clusters.tiff", "fovB_pixel_clusters.tiff", "pixel_clusters"])
 
 
 @unittest.skipUnless(HAVE_SCIPY and HAVE_PYFLOWSOM, "needs scipy and pyFlowSOM")
@@ -433,6 +474,185 @@ class ViewerOpenerTests(unittest.TestCase):
             with self.assertRaises(KeyError):
                 pc.viewer_opener(object(), ["DNA", "Ki67"])("fov2")
             self.assertEqual(closed, ["fov1", "fov2"])
+
+
+def _with_nuclei(height=90, width=110, seed=5):
+    """Channels A, B, C (B is nuclear) and a label mask of round nuclei where B is bright."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[:height, :width]
+    mask = np.zeros((height, width), dtype=np.int32)
+    for label, (cy, cx) in enumerate([(20, 25), (60, 30), (35, 80), (70, 90)], start=1):
+        mask[(yy - cy) ** 2 + (xx - cx) ** 2 < 64] = label
+    image = rng.gamma(1.0, 0.3, (3, height, width)).astype(np.float32)
+    image[1] += 6.0 * (mask > 0)
+    image[0][rng.random((height, width)) < 0.02] += 20.0  # speckles
+    return image, mask
+
+
+class RecipeTests(unittest.TestCase):
+    """Per-channel smoothing and nuclear exclusion, computed per tile (Pixie's optional steps)."""
+
+    def setUp(self):
+        self.image, self.mask = _with_nuclei()
+        self.shape = self.mask.shape
+
+    def _arrays(self, params):
+        by_name = {"A": self.image[0], "B": self.image[1], "C": self.image[2]}
+        arrays = [by_name[name] for name in params.inputs]
+        if params.nuclear_mask:
+            arrays.append(self.mask)
+        return arrays
+
+    def test_specs_validate_and_name_their_steps(self):
+        self.assertEqual(pc.ChannelSpec("A").label, "A")
+        self.assertEqual(pc.ChannelSpec("A", smooth=3).label, "A (σ 3)")
+        self.assertEqual(pc.ChannelSpec("A", 1.5, "exclude").label, "A (σ 1.5, nuclei excluded)")
+        self.assertEqual(pc.ChannelSpec("A", nuclei="include").label, "A (nuclei only)")
+        self.assertEqual(pc.ChannelSpec.of({"channel": "A", "smooth": 2}), pc.ChannelSpec("A", 2.0))
+        with self.assertRaises(ValueError):
+            pc.ChannelSpec("A", smooth=-1)
+        with self.assertRaises(ValueError):
+            pc.ChannelSpec("A", nuclei="only")
+        with self.assertRaises(ValueError):
+            pc.NucleiSource()
+        with self.assertRaises(ValueError):
+            pc.NucleiSource(mask="nuclear", channel="DNA")
+        with self.assertRaises(ValueError):
+            pc.PixelClusterParams(channels=[pc.ChannelSpec("A", nuclei="exclude")])
+
+    def test_inputs_read_each_raw_channel_once(self):
+        params = pc.PixelClusterParams(
+            channels=["A", pc.ChannelSpec("A", smooth=3), pc.ChannelSpec("C", nuclei="exclude")],
+            nuclei=pc.NucleiSource(channel="B", smooth=2),
+        )
+        self.assertEqual(params.inputs, ("A", "C", "B"))
+        self.assertEqual(params.channel_names, ("A", "A (σ 3)", "C (nuclei excluded)"))
+        self.assertIsNone(params.nuclear_mask)
+        self.assertEqual(params.pre_halo, 12)  # the extra sigma 3 reaches furthest
+        unused = pc.PixelClusterParams(channels=["A", "C"], nuclei=pc.NucleiSource(mask="nuclear"))
+        self.assertFalse(unused.needs_nuclei)
+        self.assertIsNone(unused.nuclear_mask)
+        self.assertEqual(unused.inputs, ("A", "C"))
+
+    def test_prepared_tiles_match_the_whole_image(self):
+        from scipy import ndimage
+
+        params = pc.PixelClusterParams(
+            channels=[pc.ChannelSpec("A", smooth=3), pc.ChannelSpec("B", nuclei="include"), pc.ChannelSpec("C", 1, "exclude")],
+            nuclei=pc.NucleiSource(mask="nuclear"),
+            tile_size=32,
+        )
+        nuclear = self.mask > 0
+        expected = np.stack([
+            ndimage.gaussian_filter(self.image[0], 3),
+            np.where(nuclear, self.image[1], 0),
+            np.where(nuclear, 0, ndimage.gaussian_filter(self.image[2], 1)),
+        ])
+        source = pc._Source(self._arrays(params), params)
+        for ys, xs, _, _ in pc._tiles(self.shape, 32, 0):
+            np.testing.assert_allclose(source.read(ys, xs, self.shape), expected[:, ys, xs], rtol=1e-5, atol=1e-6)
+
+    def test_nuclei_from_a_channel_use_its_scale_and_threshold(self):
+        from scipy import ndimage
+
+        params = pc.PixelClusterParams(
+            channels=["A", pc.ChannelSpec("C", nuclei="exclude")],
+            nuclei=pc.NucleiSource(channel="B", smooth=1, threshold=0.5),
+            tile_size=40,
+        )
+        scale = pc.nuclear_scale(["f"], lambda fov: (self._arrays(params), lambda: None), params)
+        self.assertEqual(scale.threshold, 0.5)
+        blurred = ndimage.gaussian_filter(self.image[1], 1)
+        self.assertAlmostEqual(scale.norm, float(np.quantile(blurred[blurred > 0], 0.99)), places=4)
+        nuclear = blurred / np.float32(scale.norm) > 0.5
+        source = pc._Source(self._arrays(params), params, scale)
+        got = source.read(slice(0, self.shape[0]), slice(0, self.shape[1]), self.shape)
+        np.testing.assert_allclose(got[1], np.where(nuclear, 0, self.image[2]), rtol=1e-6)
+        # Otsu's threshold, when none is given, separates the nuclei from the rest.
+        auto = pc.PixelClusterParams(
+            channels=[pc.ChannelSpec("C", nuclei="exclude")], nuclei=pc.NucleiSource(channel="B", smooth=1)
+        )
+        found = pc.nuclear_scale(["f"], lambda fov: (self._arrays(auto), lambda: None), auto)
+        called = ndimage.gaussian_filter(self.image[1], 1) / found.norm > found.threshold
+        self.assertGreater((called == (self.mask > 0)).mean(), 0.95)
+
+    def test_otsu_splits_two_groups(self):
+        values = np.concatenate([np.random.default_rng(0).normal(1, 0.1, 5000), np.random.default_rng(1).normal(5, 0.1, 500)])
+        threshold = pc._otsu(values)
+        # Every value of the upper group is above it, nearly all of the lower one below.
+        self.assertGreater(values[5000:].min(), threshold)
+        self.assertLess((values[:5000] > threshold).mean(), 0.01)
+        self.assertEqual(pc._otsu(np.full(10, 2.0)), 2.0)
+
+    def test_small_tiles_give_the_same_pixels_as_one_tile(self):
+        params = dict(
+            channels=[pc.ChannelSpec("A", smooth=2), "B", pc.ChannelSpec("C", nuclei="exclude")],
+            nuclei=pc.NucleiSource(mask="nuclear"),
+        )
+        small = pc.PixelClusterParams(tile_size=24, **params)
+        whole = pc.PixelClusterParams(tile_size=4096, **params)
+        opener = lambda fov: (self._arrays(small), lambda: None)
+        stats = pc.compute_statistics(["f"], opener, whole)
+        a = _whole_fov(self._arrays(small), self.shape, small, stats)
+        b = _whole_fov(self._arrays(whole), self.shape, whole, stats)
+        np.testing.assert_array_equal(a[0], b[0])
+        np.testing.assert_allclose(a[1], b[1], rtol=1e-5, atol=1e-7)
+
+    @unittest.skipUnless(_TIFFFILE is not None, "needs tifffile")
+    def test_recipes_and_the_threshold_are_saved_and_reloaded(self):
+        params = pc.PixelClusterParams(
+            channels=["A", pc.ChannelSpec("A", smooth=2), pc.ChannelSpec("C", nuclei="exclude")],
+            nuclei=pc.NucleiSource(channel="B"),
+            tile_size=40, xdim=3, ydim=3,
+        )
+        with tempfile.TemporaryDirectory() as tmp, _with_tifffile(), _fake_pyflowsom():
+            result = pc.cluster_pixels(
+                ["f"], lambda fov: (self._arrays(params), lambda: None), params, n_classes=3, out_dir=tmp, name="r"
+            )
+            model = json.loads((Path(tmp) / "r" / "model.json").read_text())
+            self.assertEqual(model["format_version"], 2)
+            self.assertEqual(model["params"]["channels"][0], "A")
+            self.assertEqual(model["params"]["channels"][1], {"channel": "A", "smooth": 2.0, "nuclei": None})
+            self.assertEqual(model["channel_labels"], ["A", "A (σ 2)", "C (nuclei excluded)"])
+            self.assertIsNotNone(model["nuclei_threshold"])
+            loaded = pc.PixelClusterResult.load(tmp, "r")
+            self.assertEqual(loaded.params, params)
+            self.assertEqual(loaded.nuclei_threshold, result.nuclei_threshold)
+
+    @unittest.skipUnless(_TIFFFILE is not None, "needs tifffile")
+    def test_a_version_1_model_still_loads(self):
+        with tempfile.TemporaryDirectory() as tmp, _with_tifffile(), _fake_pyflowsom():
+            params = pc.PixelClusterParams(channels=["A", "B"], tile_size=40, xdim=3, ydim=3)
+            pc.cluster_pixels(["f"], lambda fov: (list(self.image[:2]), lambda: None), params, n_classes=2, out_dir=tmp, name="old")
+            path = Path(tmp) / "old" / "model.json"
+            model = json.loads(path.read_text())
+            model["format_version"] = 1
+            for key in ("channel_labels", "nuclei_norm", "nuclei_threshold"):
+                model.pop(key)
+            model["params"].pop("nuclei")
+            path.write_text(json.dumps(model))
+            loaded = pc.PixelClusterResult.load(tmp, "old")
+            self.assertEqual(loaded.params.channel_names, ("A", "B"))
+            self.assertIsNone(loaded.nuclei_threshold)
+
+    def test_the_viewer_opener_appends_the_nuclear_mask(self):
+        params = pc.PixelClusterParams(
+            channels=["A", pc.ChannelSpec("C", nuclei="exclude")], nuclei=pc.NucleiSource(mask="nuclear")
+        )
+        channels = {"A": self.image[0], "C": self.image[2]}
+
+        def fake_open(viewer, fov, wanted):
+            return list(wanted), [channels[n] for n in wanted], lambda: None
+
+        def fake_masks(viewer, fov, names):
+            return {"nuclear": self.mask} if fov == "f" else {}
+
+        with mock.patch("ueler.fov_reader.open_channels", fake_open), mock.patch("ueler.fov_reader.open_masks", fake_masks):
+            arrays, _ = pc.viewer_opener(object(), params)("f")
+            self.assertEqual(len(arrays), 3)
+            self.assertIs(arrays[2], self.mask)
+            with self.assertRaises(KeyError):
+                pc.viewer_opener(object(), params)("other")
 
 
 if __name__ == "__main__":  # pragma: no cover

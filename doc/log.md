@@ -1,4 +1,95 @@
 ### v0.6.2-beta1
+**Pixel clustering: per-channel smoothing and nuclear exclusion, computed while reading**
+
+- **Pixie's two optional pre-steps** (`ueler/pixel_clustering.py`):
+  - **an extra blur of one channel** (`ChannelSpec(channel, smooth=σ)`), Pixie's `smooth_channels`;
+  - **zeroing a channel inside or outside nuclei** (`ChannelSpec(channel, nuclei="exclude" | "include")`), Pixie's `filter_with_nuclear_mask`.
+
+  The rules were checked in ark's `pixel_cluster_utils.py`: a Gaussian on the raw channel; nuclear where the mask label is > 0; smoothing before masking when both apply; the usual blur applied afterwards. Pixie writes `<chan>_smoothed` and `<chan>_nuc_exclude` images. UELer computes the steps on each tile as it is read, over a window widened by the extra blur's reach, so tiles equal the whole-image result and nothing is written. That makes them work on read-only and remote sources too.
+- **Nuclei from a mask or from a channel** (`NucleiSource`). A mask is read at full resolution by the new `fov_reader.open_masks`, moved from the SpatialData export. A nuclear channel is for data without a segmentation: the channel is blurred, divided by its 99th percentile and compared with a threshold, by default Otsu's. A new `"nuclei"` pass computes the threshold, which is saved with the result.
+- **Model format 2:** `model.json` records the recipes, the nuclear source, channel labels such as `CD45 (σ 3, nuclei excluded)` and the threshold used. Version-1 models still load.
+- **Panel:** a **Channel options** section gives each chosen channel **Smooth σ** and **Nuclei:**. A **Nuclei from:** box (mask or channel, **Threshold**, **Nuclear blur σ**) appears when needed.
+- **Docs:** a **Prepare channels** section on the pixel-clustering page.
+- **Tests:**
+  - 9 new tests in `tests/test_pixel_clustering.py`:
+    - spec validation and labels;
+    - inputs read once;
+    - prepared tiles equal to the whole image;
+    - nuclei from a channel, with its scale, a given threshold and Otsu's;
+    - Otsu's split;
+    - small tiles equal to one tile;
+    - recipes and threshold saved and reloaded;
+    - a version-1 model;
+    - the opener appending the mask;
+  - 3 panel tests: options becoming recipes, options kept when channels change and a bad threshold refused, and nuclei from a mask.
+
+  Full suite: 1800 tests OK on Python 3.12, and OK with 34 skipped on 3.10. On the public MIBI-TOF sample, the panel in a real viewer ran both nuclear sources: a channel with an automatic threshold, and the store's mask.
+
+**Pixel clustering panel, run in the background**
+
+- **A Pixel clustering panel** in the right-hand plugin panel (`ueler/viewer/plugin/pixel_clustering.py`). It loads with or without a cell table. Its controls:
+  - **Channels:** and **FOVs:** (the FOV on screen first, or **All FOVs**);
+  - **Save as:**, **Classes:**, and **Replace a result of that name**;
+  - a collapsed **Settings** with the method's settings at Pixie's defaults;
+  - **Run** and **Cancel**, a progress bar over the four stages and the FOVs, and a status line.
+
+  Below these, **Classes** lists the saved results. For the open one it shows a heatmap of each class's mean marker profile and one name field per class with its share of pixels. **Apply names** saves the names to the result and the legend, and **Regroup** groups the map into another number of classes.
+- **The run is on a worker thread.** The click handler captures the kernel's asyncio loop; the thread calls `cluster_pixels`, and progress, the finish and errors go back to the loop with `call_soon_threadsafe`, so widgets are only touched on the kernel's thread and the result is shown there. Without a running loop (scripts, tests) it runs synchronously. **Cancel** stops the run at its next progress report, at most one FOV later. Runs are refused before they start for fewer than two channels, no FOV, a bad or used name, or a name another annotation folder holds, which would hide the result.
+- **A failed or cancelled run no longer touches an earlier result** (`ueler/pixel_clustering.py`). `cluster_pixels` cleared an existing result of the same name before running, so cancelling a replacement lost it; found while checking the panel. A run now writes to `<root>/.partial-<name>/` and moves its files into place only when it succeeds; on any exception the staging folder is removed. Also new: a `"train"` progress stage around the SOM, `list_results(root)`, and `ResultStore.move_to`.
+- **Regrouping replaces a result's legend labels** instead of merging them, so names of classes that no longer exist do not linger (`add_pixel_annotations`).
+- **Docs:** the pixel-clustering page gained a panel section; the user-interface page lists the panel among those that load without a cell table.
+- **Tests:** a new `tests/test_pixel_clustering_panel.py` (14 tests):
+  - a run that saves, shows and lists its result;
+  - inputs refused before anything runs, including a used name and a name held by another folder;
+  - **Cancel**, which keeps nothing, and a cancelled replacement, which keeps the earlier result;
+  - a failing run reported in the status line;
+  - the run inside an asyncio loop, on a worker thread, finishing on the loop's thread;
+  - **Regroup** and **Apply names**;
+  - saved results offered when the panel opens;
+  - a viewer with no dataset folder;
+  - loading without a cell table.
+
+  `tests/test_pixel_clustering.py` has 3 new tests: a stopped run leaves no files, a stopped replacement keeps the earlier result byte for byte, and a stale staging folder is ignored and replaced. Full suite: 1788 tests OK on Python 3.12, and OK with 34 skipped on 3.10. Outside the test stubs, with real widgets, pyFlowSOM and an asyncio loop:
+  - `run()` returned at once while the loop kept running;
+  - on the public MIBI-TOF sample, the plugin loader built the panel, which clustered the 3 FOVs in the background, showed the result, carried a class name to the legend, and regrouped it.
+
+**Pixel annotations added while the viewer runs; the section is always shown**
+
+- **Pixel annotations needed setting up before the viewer started.** The layer read one folder, `annotations_folder` (or an `annotations/` folder in the dataset folder). Without one, the **Pixel annotations** section was hidden and nothing could be added later. A SpatialData or BioImage Archive viewer had no way to show one at all, and the pixel clustering results of phase 1 needed a restart with their folder passed in. Plan: `dev_note/issue_tracking/pixel_clustering.md` (phase 2, first part).
+- **Several annotation folders.** `load_annotations_for_fov` accepts a list of folders. When a name appears in more than one, the first folder wins and a warning names the file that was skipped. The viewer reads, in this order:
+  - `annotations_folder`;
+  - folders added while it runs;
+  - UELer's own `pixel_annotations/` under the dataset's settings folder.
+
+  UELer's own folder is found for every data source, so results stored there come back when the dataset is opened again. `annotations_available` is true as soon as any of these folders exists.
+- **`ImageMaskViewer.add_pixel_annotations(source, name=None, *, class_names=None, overwrite=False, show=True)`** takes three kinds of source:
+  - a folder of `<fov>_<name>.tif(f)` files, read where it is. Names are taken from files that match this dataset's FOVs, longest FOV name first, so `A_1_x.tiff` is FOV `A_1`;
+  - a mapping of FOV to 2-D array, with `name`. Each array is checked before anything is written: 2-D, whole non-negative numbers, a known FOV, and the FOV's full-resolution size when the FOV is loaded. For an OME-TIFF, SpatialData or BIA FOV the size comes from the wrapper's level-0 `shape`, not from its channels, which come at the current downsample factor. The arrays are then written as `uint16` (`uint32` above 65 535) into `pixel_annotations/`. A name in use is refused unless `overwrite=True`, and a pixel clustering result's name is always refused;
+  - a `PixelClusterResult`, with its class names.
+
+  The annotation caches are then cleared, the FOV on screen is reread, the first new layer is selected and shown, and the controls are rebuilt. Class numbers are collected again for that layer; colours and names already set are kept. `cluster_viewer_pixels` calls it at the end of a run.
+- **The section is always shown.** With no annotation it reads "No pixel annotations yet", says how to add one, and offers **Add pixel annotations**: a folder picker (`ipyfilechooser`, or a text field without it) and an **Add folder** button with a line that reports the result. With annotations, the same box follows the usual controls.
+- **Refactors in `ImageMaskViewer`.** Loading a FOV's annotations moved from `load_fov` to `_load_annotations_into_cache`. Filling **Annotation:** moved from the FOV switch to `_refresh_annotation_selector`. Both are reused by the reload. The BioImage Archive prefetch now runs only for a data source that has annotations: a SpatialData source has none, and before this change the code was never reached for it.
+- **Docs:**
+  - a new page, `docs/tutorials/pixel-clustering.md`: adding pixel annotations from the panel, a folder or arrays; running and regrouping pixel clustering; the method and its defaults; speed; where results are kept;
+  - the user-interface page updated for the always-present section;
+  - the `pip install --no-deps pyFlowSOM` advice in the FAQ and the clustering page;
+  - the page added to the navigation and to the tutorial overview, which also gained the SpatialData row it was missing.
+- **Tests:** a new `tests/test_pixel_annotations_runtime.py` (15 tests) covers:
+  - a viewer without annotations getting a folder, which is then selected and shown;
+  - FOV-name prefixes; refused folders;
+  - arrays stored with the dataset and found by a later viewer; overwrite; bad arrays refused before anything is written; floats and booleans accepted; the size check on a wrapped FOV using full resolution;
+  - the dataset's folder winning a name clash;
+  - a clustering result's class names; a result name not replaceable by arrays;
+  - the button's messages;
+  - the loader with several and missing folders;
+  - the section shown with and without annotations.
+
+  Full suite: 1772 tests OK on Python 3.12, and OK with 34 skipped on 3.10. Scripts drove real viewers, outside the test stubs:
+  - on a two-FOV folder dataset with no annotations, the section was present and empty. After `cluster_viewer_pixels`, `tissue` was selected and drawn, and the render changed. Added arrays appeared with their class names. Switching FOVs kept an annotation that exists there. A new viewer on the dataset found `tissue` without being told;
+  - on an in-memory SpatialData object, the section was present, a clustering run appeared and the FOV rendered;
+  - on the public MIBI-TOF sample, a 1024 × 1024 array built from a channel was added to `point16_image`, shown, and labelled with its class names.
+
 **Pixel clustering, phase 1: the method, without UI**
 
 - **Pixels could only be shown, not classified.** The Pixel annotations layer draws an integer class image per FOV, but the class image had to come from an external pipeline such as Pixie; the FlowSOM plugin clusters cell-table rows and needs a segmentation. Plan: `dev_note/issue_tracking/pixel_clustering.md`.

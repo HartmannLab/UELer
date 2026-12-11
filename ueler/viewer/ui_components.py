@@ -395,7 +395,9 @@ def display_ui(viewer):
     if viewer.cell_table is not None:
         viewer.SidePlots.annotation_display_output = AnnotationDisplay(viewer, 6, 3)
     else:
-        allow_plugins = {"roi_manager_plugin", "export_fovs"}
+        # Plugins that work on the images alone; pixel clustering is meant
+        # precisely for data without a segmentation or cell table.
+        allow_plugins = {"roi_manager_plugin", "export_fovs", "pixel_clustering"}
 
     viewer.dynamically_load_plugins(allow_plugins=allow_plugins)
     if hasattr(viewer, "setup_attr_observers"):
@@ -745,7 +747,13 @@ class uicomponents:
 
         self.no_channels_label = HTML(value='<i>No channels selected.</i>')
         self.no_masks_label = HTML(value='<i>No masks available for this FOV.</i>')
-        self.no_annotations_label = HTML(value='<i>No annotations detected.</i>')
+        self.no_annotations_label = HTML(
+            value=(
+                '<i>No pixel annotations yet.</i> Add a folder of class images named '
+                '<code>&lt;fov&gt;_&lt;name&gt;.tiff</code> below, or call '
+                '<code>viewer.add_pixel_annotations(...)</code> in the notebook.'
+            )
+        )
         self.empty_controls_placeholder = HTML(value='<i>No viewer controls are available.</i>')
         self.marker_set_dropdown = Dropdown(
             options=[],  # Will be populated with marker set names
@@ -1092,6 +1100,40 @@ class uicomponents:
             layout=Layout(width='auto')
         )
         self.annotation_edit_button.on_click(viewer.on_edit_annotation_palette)
+
+        # Add a folder of <fov>_<name>.tiff class images while the viewer runs.
+        if FileChooser is not None:
+            self.annotation_add_picker = FileChooser(str(Path.cwd()), show_only_dirs=True)
+            self.annotation_add_path_input = None
+        else:
+            self.annotation_add_picker = None
+            self.annotation_add_path_input = Text(
+                description='Folder:',
+                placeholder='path/to/annotations',
+                layout=_content_widget_layout(),
+                style={'description_width': 'auto'},
+            )
+        self.annotation_add_button = Button(
+            description='Add folder',
+            icon='folder-open',
+            tooltip='Show the <fov>_<name>.tiff class images in this folder as pixel annotations',
+            layout=Layout(width='auto'),
+        )
+        self.annotation_add_feedback = HTML(value='')
+        self.annotation_add_box = VBox(
+            [
+                w
+                for w in (
+                    HTML(value='<b>Add pixel annotations</b>'),
+                    self.annotation_add_picker,
+                    self.annotation_add_path_input,
+                    self.annotation_add_button,
+                    self.annotation_add_feedback,
+                )
+                if w is not None
+            ],
+            layout=Layout(gap='6px', padding='6px 0 0 0'),
+        )
 
         self.annotation_palette_name_input = Text(description='Name:', placeholder='My palette')
         self.annotation_palette_save_button = Button(description='Save palette', icon='save')

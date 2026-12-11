@@ -247,6 +247,8 @@ The FlowSOM plugin needs the optional `pyFlowSOM` package. If it isn't installed
 still works — only clicking **Run** in the FlowSOM plugin raises `pyFlowSOM is required to run the
 FlowSOM plugin`. Install `pyFlowSOM` and restart the kernel.
 
+Install it with `pip install --no-deps pyFlowSOM`. Without `--no-deps`, pip downgrades numpy to 1.x, because pyFlowSOM's metadata asks for it, and that breaks opencv and other packages built for numpy 2. pyFlowSOM itself runs on numpy 2. If numpy was already downgraded, `pip install --upgrade "numpy>=2"` brings it back. Pixel clustering needs pyFlowSOM in the same way.
+
 ### Which features need a cell table?
 
 Scatter plot, Histogram, Gallery, Heatmap, FlowSOM, Cell Annotation, Mask painter, Go to, Cell Table

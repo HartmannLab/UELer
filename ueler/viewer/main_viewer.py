@@ -414,7 +414,10 @@ class ImageMaskViewer:
 
         # Add this flag
         self.masks_available = self.masks_folder is not None
-        self.annotations_available = self.annotations_folder is not None
+        # Further annotation folders, added with add_pixel_annotations(); UELer's
+        # own pixel_annotations/ folder is always read too (see _annotation_folders).
+        self._extra_annotation_folders: List[str] = []
+        self.annotations_available = bool(self._annotation_folders())
 
         # This is the surfix for the mask to be linked
         self.mask_key = None
@@ -2800,50 +2803,109 @@ class ImageMaskViewer:
 
         # Load annotations if available
         if self.annotations_available:
-            if fov_name not in self.annotation_cache:
-                if self._fov_mode == "bia":
-                    self._data_source.prefetch_annotations(fov_name)
-                annotation_dict = load_annotations_for_fov(
-                    fov_name,
-                    self.annotations_folder,
-                    self.annotation_names_set,
-                )
-                self.annotation_cache[fov_name] = annotation_dict or {}
-                self.annotation_label_cache[fov_name] = {}
-                self.annotation_names_set.update(annotation_dict.keys())
+            self._load_annotations_into_cache(fov_name)
 
-                for annotation_name, annotation_array in annotation_dict.items():
-                    self.annotation_label_cache[fov_name][annotation_name] = {}
-                    for factor in self.downsample_factors:
-                        ds = annotation_array[::factor, ::factor]
-                        self.annotation_label_cache[fov_name][annotation_name][factor] = ds
+    def _pixel_annotation_dir(self) -> Optional[Path]:
+        """UELer's own folder of pixel annotations, under the dataset's settings folder."""
+        try:
+            from ..pixel_clustering import pixel_annotation_dir
 
-                    sample_values = _unique_annotation_values(annotation_array)
-                    if sample_values.size == 0:
-                        sample_values = np.array([0], dtype=np.int32)
-                    unique_ids = sorted({int(v) for v in sample_values})
+            return pixel_annotation_dir(self)
+        except Exception:
+            return None
 
-                    existing_ids = self.annotation_class_ids.get(annotation_name, [])
-                    merged_ids = sorted(set(existing_ids) | set(unique_ids))
-                    self.annotation_class_ids[annotation_name] = merged_ids
+    def _annotation_folders(self) -> List[str]:
+        """Every existing annotation folder, in priority order: the dataset's, added ones, UELer's own."""
+        candidates = [getattr(self, "annotations_folder", None)]
+        candidates.extend(getattr(self, "_extra_annotation_folders", []) or [])
+        candidates.append(self._pixel_annotation_dir())
+        folders: List[str] = []
+        for folder in candidates:
+            if not folder:
+                continue
+            folder = os.path.abspath(str(folder))
+            if folder not in folders and os.path.isdir(folder):
+                folders.append(folder)
+        return folders
 
-                    existing_palette = self.annotation_palettes.get(annotation_name, {})
-                    palette = apply_color_defaults(merged_ids, existing_palette)
-                    self.annotation_palettes[annotation_name] = dict(palette)
+    def _refresh_annotation_selector(self):
+        """Offer the current FOV's annotation layers in **Annotation:** and enable the controls."""
+        selector = getattr(self.ui_component, "annotation_selector", None)
+        display_toggle = getattr(self.ui_component, "annotation_display_checkbox", None)
+        available_annotation_names = []
+        if self.ui_component.image_selector.value in self.annotation_cache:
+            available_annotation_names = sorted(self.annotation_cache[self.ui_component.image_selector.value].keys())
 
-                    existing_labels = self.annotation_class_labels.get(annotation_name, {})
-                    for class_id in merged_ids:
-                        key = str(class_id)
-                        if key not in existing_labels:
-                            existing_labels[key] = str(class_id)
-                    self.annotation_class_labels[annotation_name] = existing_labels
-                self.annotation_names = sorted(self.annotation_names_set)
+        option_pairs = [(name, name) for name in available_annotation_names]
+
+        if selector is not None:
+            selector.options = option_pairs
+            if available_annotation_names:
+                if self.active_annotation_name not in available_annotation_names:
+                    self.active_annotation_name = available_annotation_names[0]
+                selector.value = self.active_annotation_name
             else:
-                self.annotation_cache.move_to_end(fov_name)
+                selector.value = None
+        if display_toggle is not None:
+            has_options = bool(available_annotation_names)
+            display_toggle.disabled = not has_options
+            if not has_options:
+                display_toggle.value = False
+                self.annotation_display_enabled = False
 
-            while len(self.annotation_cache) > self.max_cache_size:
-                removed_fov, _ = self.annotation_cache.popitem(last=False)
-                self.annotation_label_cache.pop(removed_fov, None)
+        self._refresh_annotation_control_states()
+
+    def _load_annotations_into_cache(self, fov_name):
+        """Read *fov_name*'s pixel annotations from every annotation folder into the caches."""
+        if fov_name not in self.annotation_cache:
+            source = self._data_source
+            if (
+                self._fov_mode == "bia"
+                and getattr(source, "has_annotations", False)
+                and hasattr(source, "prefetch_annotations")
+            ):
+                source.prefetch_annotations(fov_name)
+            annotation_dict = load_annotations_for_fov(
+                fov_name,
+                self._annotation_folders(),
+                self.annotation_names_set,
+            )
+            self.annotation_cache[fov_name] = annotation_dict or {}
+            self.annotation_label_cache[fov_name] = {}
+            self.annotation_names_set.update(annotation_dict.keys())
+
+            for annotation_name, annotation_array in annotation_dict.items():
+                self.annotation_label_cache[fov_name][annotation_name] = {}
+                for factor in self.downsample_factors:
+                    ds = annotation_array[::factor, ::factor]
+                    self.annotation_label_cache[fov_name][annotation_name][factor] = ds
+
+                sample_values = _unique_annotation_values(annotation_array)
+                if sample_values.size == 0:
+                    sample_values = np.array([0], dtype=np.int32)
+                unique_ids = sorted({int(v) for v in sample_values})
+
+                existing_ids = self.annotation_class_ids.get(annotation_name, [])
+                merged_ids = sorted(set(existing_ids) | set(unique_ids))
+                self.annotation_class_ids[annotation_name] = merged_ids
+
+                existing_palette = self.annotation_palettes.get(annotation_name, {})
+                palette = apply_color_defaults(merged_ids, existing_palette)
+                self.annotation_palettes[annotation_name] = dict(palette)
+
+                existing_labels = self.annotation_class_labels.get(annotation_name, {})
+                for class_id in merged_ids:
+                    key = str(class_id)
+                    if key not in existing_labels:
+                        existing_labels[key] = str(class_id)
+                self.annotation_class_labels[annotation_name] = existing_labels
+            self.annotation_names = sorted(self.annotation_names_set)
+        else:
+            self.annotation_cache.move_to_end(fov_name)
+
+        while len(self.annotation_cache) > self.max_cache_size:
+            removed_fov, _ = self.annotation_cache.popitem(last=False)
+            self.annotation_label_cache.pop(removed_fov, None)
 
     @update_status_bar
     def on_image_change(self, change):
@@ -3094,30 +3156,7 @@ class ImageMaskViewer:
                         self.ui_component.mask_color_controls[mask_name].disabled = False
 
         if self.annotations_available:
-            selector = getattr(self.ui_component, "annotation_selector", None)
-            display_toggle = getattr(self.ui_component, "annotation_display_checkbox", None)
-            available_annotation_names = []
-            if self.ui_component.image_selector.value in self.annotation_cache:
-                available_annotation_names = sorted(self.annotation_cache[self.ui_component.image_selector.value].keys())
-
-            option_pairs = [(name, name) for name in available_annotation_names]
-
-            if selector is not None:
-                selector.options = option_pairs
-                if available_annotation_names:
-                    if self.active_annotation_name not in available_annotation_names:
-                        self.active_annotation_name = available_annotation_names[0]
-                    selector.value = self.active_annotation_name
-                else:
-                    selector.value = None
-            if display_toggle is not None:
-                has_options = bool(available_annotation_names)
-                display_toggle.disabled = not has_options
-                if not has_options:
-                    display_toggle.value = False
-                    self.annotation_display_enabled = False
-
-            self._refresh_annotation_control_states()
+            self._refresh_annotation_selector()
 
         self.update_controls(None)
 
@@ -3841,6 +3880,9 @@ class ImageMaskViewer:
         else:
             self.ui_component.mask_controls_box.children = tuple()
 
+        # The Pixel annotations section is always shown: with no annotation
+        # yet it explains how to add one, and offers the folder picker.
+        add_box = getattr(self.ui_component, "annotation_add_box", None)
         annotation_widgets = []
         if self.annotations_available:
             annotation_widgets = [
@@ -3853,12 +3895,14 @@ class ImageMaskViewer:
                 self.ui_component.annotation_palette_tab,
                 self.ui_component.annotation_palette_feedback,
             ]
+            if add_box is not None:
+                annotation_widgets.append(add_box)
             self.ui_component.annotation_palette_tab.layout.display = ""
             self.ui_component.annotation_controls_box.children = tuple(annotation_widgets)
         else:
             self.ui_component.annotation_palette_tab.layout.display = "none"
-            self.ui_component.annotation_controls_box.children = (
-                self.ui_component.no_annotations_label,
+            self.ui_component.annotation_controls_box.children = tuple(
+                w for w in (self.ui_component.no_annotations_label, add_box) if w is not None
             )
 
         accordion = self.ui_component.control_sections
@@ -3881,13 +3925,8 @@ class ImageMaskViewer:
             section_children.append(self.ui_component.mask_controls_box)
             section_titles.append("Masks")
 
-        if self.annotations_available:
-            if not annotation_widgets:
-                self.ui_component.annotation_controls_box.children = (
-                    self.ui_component.no_annotations_label,
-                )
-            section_children.append(self.ui_component.annotation_controls_box)
-            section_titles.append("Pixel annotations")
+        section_children.append(self.ui_component.annotation_controls_box)
+        section_titles.append("Pixel annotations")
 
         if not section_children:
             section_children = (
@@ -4005,6 +4044,9 @@ class ImageMaskViewer:
 
         ui.annotation_palette_save_button.on_click(self.save_active_annotation_palette)
         ui.annotation_palette_load_button.on_click(self.load_annotation_palette_from_ui)
+        add_button = getattr(ui, "annotation_add_button", None)
+        if add_button is not None:
+            add_button.on_click(self.add_pixel_annotations_from_ui)
         ui.annotation_palette_change_folder_button.on_click(self._on_annotation_palette_change_folder_clicked)
         ui.annotation_palette_manual_apply.on_click(self._apply_annotation_palette_manual_folder)
         ui.annotation_palette_manual_cancel.on_click(self._cancel_annotation_palette_manual_folder)
@@ -4515,6 +4557,202 @@ class ImageMaskViewer:
     def _cancel_annotation_palette_manual_folder(self, _button) -> None:
         self.ui_component.annotation_palette_manual_input.value = ""
         self.ui_component.annotation_palette_manual_box.layout.display = "none"
+
+    # ------------------------------------------------------------------
+    # Adding pixel annotations while the viewer runs
+    # ------------------------------------------------------------------
+    def add_pixel_annotations(
+        self,
+        source,
+        name: Optional[str] = None,
+        *,
+        class_names: Optional[Mapping[int, str]] = None,
+        overwrite: bool = False,
+        show: bool = True,
+    ) -> List[str]:
+        """Show pixel annotations (integer class images) without restarting the viewer.
+
+        *source* is one of:
+
+        - a folder of ``<fov>_<name>.tiff`` class images, read where it is;
+        - a mapping ``{fov: 2-D integer array}``, with *name*; the arrays are written to
+          UELer's own ``pixel_annotations/`` folder under the dataset's settings, so they
+          are there again the next time the dataset is opened. A name already in use is
+          refused unless *overwrite* is true;
+        - a :class:`ueler.pixel_clustering.PixelClusterResult`, with its class names.
+
+        *class_names* maps class numbers to names for the legend. With *show*, the
+        (first) new layer is selected and drawn. Returns the names of the annotation
+        layers the source holds.
+        """
+        from ..pixel_clustering import PixelClusterResult
+
+        labels = {int(k): str(v) for k, v in (class_names or {}).items()}
+        replace_labels = False
+        if isinstance(source, PixelClusterResult):
+            if not labels:
+                labels = dict(source.class_names)
+            # The result owns its class names: after a regroup the old names
+            # belong to other classes, so they are replaced, not merged.
+            replace_labels = True
+            if source.store is not None:
+                self._register_annotation_folder(source.store.root)
+                names = [source.store.name]
+            else:
+                names = [name or "pixel_clusters"]
+                self._write_pixel_annotation_arrays(
+                    {fov: source.class_image(fov) for fov in source.fovs}, names[0], overwrite
+                )
+        elif isinstance(source, Mapping):
+            if not name:
+                raise ValueError("pass name= when adding arrays")
+            self._write_pixel_annotation_arrays(source, name, overwrite)
+            names = [str(name)]
+        else:
+            folder = Path(source).expanduser()
+            if not folder.is_dir():
+                raise FileNotFoundError(f"'{folder}' is not a folder")
+            names = self._annotation_names_in(folder)
+            if not names:
+                raise ValueError(
+                    f"'{folder}' has no <fov>_<name>.tif(f) files for this dataset's FOVs"
+                )
+            self._register_annotation_folder(folder)
+            if name is not None:
+                if name not in names:
+                    raise ValueError(f"'{folder}' has no annotation named '{name}'; it has {', '.join(names)}")
+                names = [name] + [n for n in names if n != name]
+
+        if replace_labels:
+            self.annotation_class_labels[names[0]] = {}
+        if labels:
+            current = self.annotation_class_labels.setdefault(names[0], {})
+            current.update({str(k): v for k, v in labels.items()})
+        self.annotations_available = True
+        self._reload_annotations(select=names[0], show=show)
+        return names
+
+    def add_pixel_annotations_from_ui(self, _button=None) -> None:
+        ui = self.ui_component
+        feedback = getattr(ui, "annotation_add_feedback", None)
+        path = None
+        picker = getattr(ui, "annotation_add_picker", None)
+        if picker is not None:
+            path = getattr(picker, "selected_path", None) or getattr(picker, "selected", None)
+        text = getattr(ui, "annotation_add_path_input", None)
+        if not path and text is not None:
+            path = text.value.strip()
+        try:
+            if not path:
+                raise ValueError("Choose a folder first.")
+            names = self.add_pixel_annotations(path)
+        except Exception as err:  # pylint: disable=broad-except
+            if feedback is not None:
+                feedback.value = f"<span style='color:#b00020'>{html_lib.escape(str(err))}</span>"
+            return
+        if feedback is not None:
+            feedback.value = f"Added: {html_lib.escape(', '.join(names))}"
+
+    def _register_annotation_folder(self, folder) -> None:
+        folder = os.path.abspath(str(folder))
+        if folder not in self._annotation_folders():
+            self._extra_annotation_folders.append(folder)
+
+    def _annotation_names_in(self, folder) -> List[str]:
+        """Annotation names in *folder*, from files named after this dataset's FOVs."""
+        fovs = sorted((str(f) for f in getattr(self, "available_fovs", []) or []), key=len, reverse=True)
+        names: List[str] = []
+        for path in sorted(Path(folder).iterdir()):
+            if path.suffix.lower() not in (".tif", ".tiff") or not path.is_file():
+                continue
+            # The longest matching FOV name wins, so "A_1_x" is FOV "A_1", not "A".
+            fov = next((f for f in fovs if path.stem.startswith(f + "_")), None)
+            if fov is not None:
+                annotation = path.stem[len(fov) + 1:]
+                if annotation and annotation not in names:
+                    names.append(annotation)
+        return names
+
+    def _write_pixel_annotation_arrays(self, arrays: Mapping, name: str, overwrite: bool) -> None:
+        from ..pixel_clustering import MODEL_FILE, ResultStore
+
+        target = self._pixel_annotation_dir()
+        if target is None:
+            raise ValueError("this viewer has no dataset settings folder to store annotations in")
+        store = ResultStore(target, name)  # validates the name
+        if (store.folder / MODEL_FILE).exists():
+            raise ValueError(
+                f"'{name}' is a pixel clustering result; change it through that result "
+                "(regroup, set_lut), or choose another name"
+            )
+        known = set(str(f) for f in (getattr(self, "available_fovs", []) or []))
+        prepared = {}
+        for fov, array in arrays.items():
+            fov = str(fov)
+            data = np.asarray(array)
+            if data.ndim != 2:
+                raise ValueError(f"FOV '{fov}': expected a 2-D class image, got shape {data.shape}")
+            if not np.issubdtype(data.dtype, np.integer):
+                if np.issubdtype(data.dtype, np.bool_):
+                    data = data.astype(np.uint8)
+                elif not np.all(np.isfinite(data)) or not np.all(np.mod(data, 1) == 0):
+                    raise ValueError(f"FOV '{fov}': class numbers must be whole numbers")
+            if data.size and data.min() < 0:
+                raise ValueError(f"FOV '{fov}': class numbers cannot be negative")
+            if known and fov not in known:
+                raise ValueError(f"'{fov}' is not a FOV of this dataset")
+            expected = self._fov_shape(fov)
+            if expected is not None and tuple(data.shape) != expected:
+                raise ValueError(f"FOV '{fov}': class image is {data.shape}, the FOV is {expected}")
+            prepared[fov] = data.astype(np.uint16 if (not data.size or data.max() <= 65535) else np.uint32)
+        if not prepared:
+            raise ValueError("no arrays given")
+        existing = [store.class_path(f) for f in prepared if store.class_path(f).exists()]
+        if existing and not overwrite:
+            raise FileExistsError(
+                f"pixel annotation '{name}' already exists for {len(existing)} FOV(s); pass overwrite=True"
+            )
+        import tifffile
+
+        target.mkdir(parents=True, exist_ok=True)
+        for fov, data in prepared.items():
+            tifffile.imwrite(store.class_path(fov), data, compression="zlib")
+
+    def _fov_shape(self, fov: str) -> Optional[Tuple[int, int]]:
+        """Full-resolution ``(height, width)`` of a cached FOV, or ``None`` when unknown."""
+        cached = (getattr(self, "image_cache", {}) or {}).get(fov)
+        if cached is None:
+            return None
+        if isinstance(cached, OMEFovWrapper):
+            # Its channels come at the current downsample factor; .shape is level 0.
+            shape = tuple(int(v) for v in cached.shape)
+            return shape if len(shape) == 2 and all(shape) else None
+        channels = cached if isinstance(cached, Mapping) else {}
+        for array in channels.values():
+            shape = getattr(array, "shape", None)
+            if shape is not None and len(shape) == 2:
+                return int(shape[0]), int(shape[1])
+        return None
+
+    def _reload_annotations(self, select: Optional[str] = None, show: bool = True) -> None:
+        """Drop the annotation caches, reread the current FOV and rebuild the section."""
+        self.annotation_cache.clear()
+        self.annotation_label_cache.clear()
+        if select:
+            # Class numbers are collected again; colours and names are kept.
+            self.annotation_class_ids.pop(select, None)
+        fov = getattr(getattr(self.ui_component, "image_selector", None), "value", None)
+        if fov:
+            self._load_annotations_into_cache(fov)
+        present = self.annotation_cache.get(fov, {}) if fov else {}
+        if select and select in present:
+            self.active_annotation_name = select
+            if show:
+                self.annotation_display_enabled = True
+        elif select:
+            logger.info("Pixel annotation '%s' has no image for the FOV on screen (%s).", select, fov)
+        self._refresh_annotation_selector()
+        self.update_controls(None)
 
     def on_annotation_toggle(self, change):
         self.annotation_display_enabled = bool(change.get("new"))

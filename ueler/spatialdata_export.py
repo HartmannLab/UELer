@@ -30,7 +30,7 @@ import pandas as pd
 
 from .fov_reader import data_source as _data_source
 from .fov_reader import frame_index as _frame_index
-from .fov_reader import open_channels as _open_channels
+from .fov_reader import open_channels as _open_channels, open_masks as _open_masks
 from .spatialdata_backend import _require_spatialdata
 
 logger = logging.getLogger(__name__)
@@ -362,16 +362,9 @@ def _scale_factors(shape: Sequence[int], chunk: int) -> List[int]:
 
 
 def _masks(viewer, fov: str) -> Dict[str, Any]:
-    from .data_loader import load_masks_for_fov
-
-    if not getattr(viewer, "masks_available", False) or not getattr(viewer, "masks_folder", None):
-        return {}
-    source = _data_source(viewer)
-    if getattr(viewer, "_fov_mode", None) == "bia" and source is not None:
-        source.prefetch_masks(fov)
     # Read from disk, not from the viewer's mask cache: the cache may have
     # labels hidden for display, and the export should carry the masks as they are.
-    return load_masks_for_fov(fov, viewer.masks_folder, set())
+    return _open_masks(viewer, fov)
 
 
 def _map_transforms(viewer) -> Dict[str, Dict[str, Tuple[float, float, float]]]:

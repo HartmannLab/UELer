@@ -372,17 +372,28 @@ def load_masks_for_fov(fov_name, masks_folder, mask_names_set):
 
 
 def load_annotations_for_fov(fov_name, annotations_folder, annotation_names_set):
+    """``{name: array}`` from ``<folder>/<fov>_<name>.tif(f)`` files.
+
+    *annotations_folder* is one folder or a sequence of folders; when the same
+    name is found in several, the first folder wins and the others are skipped.
+    """
     annotation_dict: Dict[str, object] = {}
 
-    if not annotations_folder or not os.path.isdir(annotations_folder):
+    if isinstance(annotations_folder, (str, os.PathLike)) or annotations_folder is None:
+        folders = [annotations_folder]
+    else:
+        folders = list(annotations_folder)
+    folders = [str(f) for f in folders if f and os.path.isdir(str(f))]
+    if not folders:
         return annotation_dict
 
     imread = _ensure_imread()
 
-    pattern = os.path.join(annotations_folder, f"{fov_name}_*")
     annotation_files: List[str] = []
-    for ext in (".tiff", ".tif"):
-        annotation_files.extend(glob.glob(pattern + ext))
+    for folder in folders:
+        pattern = os.path.join(folder, f"{fov_name}_*")
+        for ext in (".tiff", ".tif"):
+            annotation_files.extend(sorted(glob.glob(pattern + ext)))
 
     for annotation_file in annotation_files:
         filename = os.path.basename(annotation_file)
@@ -391,6 +402,12 @@ def load_annotations_for_fov(fov_name, annotations_folder, annotation_names_set)
         if not stem.startswith(prefix):
             continue
         annotation_name = stem[len(prefix):]
+        if annotation_name in annotation_dict:
+            logger.warning(
+                "Annotation '%s' of FOV '%s' exists in more than one folder; using the first, ignoring %s.",
+                annotation_name, fov_name, annotation_file,
+            )
+            continue
         array = imread(annotation_file)
 
         if getattr(array, "ndim", 0) == 3 and array.shape[0] == 1:

@@ -22,6 +22,10 @@ Results are written to a folder the Pixel annotations layer reads::
     <out_dir>/<name>/model.json       channels, parameters, percentiles, SOM
                                       weights, node profiles, lookup, class names
 
+A run is written to ``<out_dir>/.partial-<name>/`` first and moved into place
+only when it ends well, so a failed or cancelled run leaves no files and does not
+touch an earlier result of the same name.
+
 For a viewer, :func:`cluster_viewer_pixels` reads the FOVs through the same
 reader as the SpatialData export and writes under the dataset's settings folder.
 """
@@ -42,6 +46,8 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "ChannelSpec",
+    "NucleiSource",
     "PixelClusterParams",
     "PixelClusterResult",
     "ResultStore",
@@ -52,6 +58,7 @@ __all__ = [
     "cluster_viewer_pixels",
     "compute_statistics",
     "draw_sample",
+    "list_results",
     "metacluster",
     "nearest_nodes",
     "pixel_annotation_dir",
@@ -60,15 +67,26 @@ __all__ = [
     "viewer_opener",
 ]
 
-FORMAT_VERSION = 1
+#: 2: channels may be :class:`ChannelSpec` recipes and a run may have a
+#: :class:`NucleiSource`; a version-1 model reads as plain channels.
+FORMAT_VERSION = 2
 STORAGE_DIR = "pixel_annotations"
 MODEL_FILE = "model.json"
 NODES_DIR = "nodes"
+#: A run writes into ``<root>/.partial-<name>/`` and moves its files into place
+#: only when it succeeds, so a failed or cancelled run never touches an earlier
+#: result of the same name. Result names cannot start with ".", so no clash.
+STAGING_PREFIX = ".partial-"
 
-#: ``opener(fov) -> (arrays, close)``: the FOV's 2-D channel arrays, in the order
-#: of ``PixelClusterParams.channels``, and a function to release them.
+#: ``opener(fov) -> (arrays, close)``: the FOV's 2-D arrays, in the order of
+#: ``PixelClusterParams.inputs`` (raw channels), followed by the nuclear mask when
+#: ``PixelClusterParams.nuclear_mask`` names one; and a function to release them.
+#: With plain channels, ``inputs`` is simply the channel names.
 Opener = Callable[[str], Tuple[Sequence, Callable[[], None]]]
-#: ``progress(stage, done, total, fov)``; stages are "statistics", "sample", "assign".
+#: ``progress(stage, done, total, fov)``; stages are "nuclei" (only when nuclei come
+#: from a channel), "statistics", "sample", "train" (0 of 1 before, 1 of 1 after,
+#: no FOV) and "assign". An exception
+#: raised by it stops the run; :func:`cluster_pixels` then removes what it wrote.
 Progress = Callable[[str, int, int, str], None]
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
@@ -82,11 +100,122 @@ _PYFLOWSOM_HINT = (
 # ---------------------------------------------------------------------------
 # Parameters
 # ---------------------------------------------------------------------------
+_NUCLEI_MODES = ("exclude", "include")
+
+
+def _reach(sigma: Optional[float]) -> int:
+    """How far ``ndimage.gaussian_filter`` (truncate=4) reaches, in pixels."""
+    return int(4.0 * float(sigma) + 0.5) if sigma and sigma > 0 else 0
+
+
+@dataclass(frozen=True)
+class ChannelSpec:
+    """A channel to cluster, optionally prepared first, as in Pixie's optional steps.
+
+    *smooth* is an extra Gaussian blur (sigma in pixels) of this channel alone,
+    Pixie's ``smooth_channels``; 0 means none. *nuclei* is ``"exclude"`` to set the
+    channel to 0 inside nuclei or ``"include"`` to set it to 0 outside them,
+    Pixie's ``filter_with_nuclear_mask`` (``exclude=True`` / ``False``); it needs
+    :attr:`PixelClusterParams.nuclei`. The extra blur comes first, then the nuclear
+    filter, as Pixie's filter applied to a ``<chan>_smoothed`` channel. Both are
+    computed on each tile as it is read; no image is written. The run's usual
+    steps (scaling, the ``blur_sigma`` blur, ...) then apply to the result, as
+    Pixie applies them to its derived channels.
+    """
+
+    channel: str
+    smooth: float = 0.0
+    nuclei: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "channel", str(self.channel))
+        object.__setattr__(self, "smooth", float(self.smooth or 0.0))
+        object.__setattr__(self, "nuclei", self.nuclei or None)
+        if self.smooth < 0:
+            raise ValueError(f"channel '{self.channel}': smooth cannot be negative")
+        if self.nuclei is not None and self.nuclei not in _NUCLEI_MODES:
+            raise ValueError(f"channel '{self.channel}': nuclei must be 'exclude', 'include' or None, not {self.nuclei!r}")
+
+    @classmethod
+    def of(cls, value) -> "ChannelSpec":
+        if isinstance(value, cls):
+            return value
+        if isinstance(value, Mapping):
+            return cls(**value)
+        return cls(str(value))
+
+    @property
+    def is_raw(self) -> bool:
+        return self.smooth == 0 and self.nuclei is None
+
+    @property
+    def label(self) -> str:
+        """The channel name, with the steps applied, e.g. ``CD45 (σ 3, nuclei excluded)``."""
+        steps = []
+        if self.smooth > 0:
+            steps.append(f"σ {self.smooth:g}")
+        if self.nuclei == "exclude":
+            steps.append("nuclei excluded")
+        elif self.nuclei == "include":
+            steps.append("nuclei only")
+        return f"{self.channel} ({', '.join(steps)})" if steps else self.channel
+
+
+@dataclass(frozen=True)
+class NucleiSource:
+    """Where the nuclei are, for :attr:`ChannelSpec.nuclei`. Give *mask* or *channel*.
+
+    - ``mask``: a mask of the dataset; a pixel is nuclear where its label is not 0,
+      as in Pixie.
+    - ``channel``: a nuclear channel (DNA, H3, ...), for data without a
+      segmentation. A pixel is nuclear where the channel, blurred with *smooth*
+      and divided by its ``channel_quantile`` (as in step 1), is above
+      *threshold*; ``None`` means Otsu's threshold over a pixel sample, computed
+      in the run and recorded in the result.
+    """
+
+    mask: Optional[str] = None
+    channel: Optional[str] = None
+    threshold: Optional[float] = None
+    smooth: float = 1.0
+
+    def __post_init__(self) -> None:
+        if (self.mask is None) == (self.channel is None):
+            raise ValueError("nuclei come from a mask or from a channel: give exactly one of mask= and channel=")
+        if self.mask is not None:
+            object.__setattr__(self, "mask", str(self.mask))
+        if self.channel is not None:
+            object.__setattr__(self, "channel", str(self.channel))
+        object.__setattr__(self, "smooth", float(self.smooth or 0.0))
+        if self.smooth < 0:
+            raise ValueError("the nuclear channel's smooth cannot be negative")
+        if self.threshold is not None:
+            object.__setattr__(self, "threshold", float(self.threshold))
+            if self.threshold < 0:
+                raise ValueError("the nuclear threshold cannot be negative")
+
+    @classmethod
+    def of(cls, value) -> Optional["NucleiSource"]:
+        if value is None or isinstance(value, cls):
+            return value
+        if isinstance(value, Mapping):
+            return cls(**value)
+        raise TypeError("nuclei must be a NucleiSource, a mapping or None")
+
+    @property
+    def label(self) -> str:
+        if self.mask is not None:
+            return f"mask '{self.mask}'"
+        threshold = "Otsu" if self.threshold is None else f"{self.threshold:g}"
+        return f"channel '{self.channel}' above {threshold}"
+
+
 @dataclass
 class PixelClusterParams:
     """Settings of one pixel clustering run. The defaults are Pixie's."""
 
-    channels: Tuple[str, ...]
+    #: Names or :class:`ChannelSpec` recipes (mappings are accepted too).
+    channels: Tuple[ChannelSpec, ...]
     blur_sigma: float = 2.0
     #: Step 1: each channel is divided by this quantile of its non-zero pixels
     #: (per FOV, then averaged over FOVs).
@@ -115,13 +244,20 @@ class PixelClusterParams:
     stats_max_pixels: int = 4_000_000
     #: Pixels kept, over all FOVs, to estimate the step-2 threshold.
     threshold_sample: int = 1_000_000
+    #: Where nuclei are, for channels with ``nuclei`` set.
+    nuclei: Optional[NucleiSource] = None
 
     def __post_init__(self) -> None:
-        self.channels = tuple(str(c) for c in self.channels)
+        if isinstance(self.channels, (str, Mapping, ChannelSpec)):
+            self.channels = (self.channels,)
+        self.channels = tuple(ChannelSpec.of(c) for c in self.channels)
+        self.nuclei = NucleiSource.of(self.nuclei)
         if not self.channels:
             raise ValueError("choose at least one channel")
         if len(set(self.channels)) != len(self.channels):
             raise ValueError("a channel is listed twice")
+        if any(spec.nuclei for spec in self.channels) and self.nuclei is None:
+            raise ValueError("a channel asks for nuclei to be excluded or kept; say where nuclei are with nuclei=NucleiSource(...)")
         for label, q in (
             ("channel_quantile", self.channel_quantile),
             ("threshold_quantile", self.threshold_quantile),
@@ -144,8 +280,38 @@ class PixelClusterParams:
 
     @property
     def halo(self) -> int:
-        """Margin read around each tile: the reach of ``ndimage.gaussian_filter``."""
-        return int(4.0 * float(self.blur_sigma) + 0.5) if self.blur_sigma > 0 else 0
+        """Margin of prepared values around each tile: the reach of the ``blur_sigma`` blur."""
+        return _reach(self.blur_sigma)
+
+    @property
+    def channel_names(self) -> Tuple[str, ...]:
+        """Labels of the clustered channels, naming the steps applied (see :attr:`ChannelSpec.label`)."""
+        return tuple(spec.label for spec in self.channels)
+
+    @property
+    def needs_nuclei(self) -> bool:
+        return self.nuclei is not None and any(spec.nuclei for spec in self.channels)
+
+    @property
+    def inputs(self) -> Tuple[str, ...]:
+        """The raw channels to read: each channel once, and the nuclear channel if used."""
+        names = [spec.channel for spec in self.channels]
+        if self.needs_nuclei and self.nuclei.channel is not None:
+            names.append(self.nuclei.channel)
+        return tuple(dict.fromkeys(names))
+
+    @property
+    def nuclear_mask(self) -> Optional[str]:
+        """The mask an opener must append after the channels, if any."""
+        return self.nuclei.mask if self.needs_nuclei else None
+
+    @property
+    def pre_halo(self) -> int:
+        """Extra raw margin the preparation steps need (extra blurs, the nuclear channel's blur)."""
+        reaches = [_reach(spec.smooth) for spec in self.channels]
+        if self.needs_nuclei and self.nuclei.channel is not None:
+            reaches.append(_reach(self.nuclei.smooth))
+        return max(reaches, default=0)
 
 
 # ---------------------------------------------------------------------------
@@ -181,6 +347,95 @@ def _read(arrays: Sequence, ys: slice, xs: slice) -> np.ndarray:
     return np.stack([np.asarray(a[ys, xs], dtype=np.float32) for a in arrays])
 
 
+def _grow(ys: slice, xs: slice, margin: int, shape: Tuple[int, int]) -> Tuple[slice, slice, slice, slice]:
+    """``(outer_y, outer_x, inner_y, inner_x)``: *ys*, *xs* grown by *margin*, clipped, and where they sit inside."""
+    oy = slice(max(0, ys.start - margin), min(shape[0], ys.stop + margin))
+    ox = slice(max(0, xs.start - margin), min(shape[1], xs.stop + margin))
+    return oy, ox, slice(ys.start - oy.start, ys.stop - oy.start), slice(xs.start - ox.start, xs.stop - ox.start)
+
+
+@dataclass
+class _NucleiScale:
+    """The nuclear channel's step-1 scale and the threshold in use."""
+
+    norm: float = 1.0
+    threshold: Optional[float] = None
+
+
+class _Source:
+    """One FOV's opened arrays, read as the prepared channels of ``params.channels``."""
+
+    def __init__(self, arrays: Sequence, params: "PixelClusterParams", nuclei: Optional[_NucleiScale] = None):
+        n_inputs = len(params.inputs)
+        if len(arrays) < n_inputs + (1 if params.nuclear_mask else 0):
+            raise ValueError("the opener returned fewer arrays than the run needs")
+        self.params = params
+        self.arrays = list(arrays)
+        self.index = {name: i for i, name in enumerate(params.inputs)}
+        self.mask = self.arrays[n_inputs] if params.nuclear_mask else None
+        self.nuclei = nuclei or _NucleiScale()
+        self.plain = all(spec.is_raw for spec in params.channels)
+
+    def read(self, ys: slice, xs: slice, shape: Tuple[int, int]) -> np.ndarray:
+        """``(C, h, w)`` float32 prepared values of the window *ys*, *xs*."""
+        params = self.params
+        if self.plain:
+            return _read([self.arrays[self.index[spec.channel]] for spec in params.channels], ys, xs)
+        from scipy import ndimage
+
+        oy, ox, iy, ix = _grow(ys, xs, params.pre_halo, shape)
+        raw: Dict[str, np.ndarray] = {}
+
+        def channel(name: str) -> np.ndarray:
+            if name not in raw:
+                raw[name] = np.asarray(self.arrays[self.index[name]][oy, ox], dtype=np.float32)
+            return raw[name]
+
+        nuclear = None
+        if params.needs_nuclei:
+            source = params.nuclei
+            if source.mask is not None:
+                nuclear = np.asarray(self.mask[oy, ox]) > 0
+            else:
+                image = channel(source.channel)
+                if source.smooth > 0:
+                    image = ndimage.gaussian_filter(image, sigma=source.smooth)
+                if self.nuclei.threshold is None:
+                    raise ValueError("the nuclear threshold is not known yet")
+                nuclear = image / np.float32(self.nuclei.norm) > self.nuclei.threshold
+        out = np.empty((len(params.channels), ys.stop - ys.start, xs.stop - xs.start), dtype=np.float32)
+        for k, spec in enumerate(params.channels):
+            values = channel(spec.channel)
+            if spec.smooth > 0:
+                values = ndimage.gaussian_filter(values, sigma=spec.smooth)
+            if spec.nuclei == "exclude":
+                values = np.where(nuclear, np.float32(0), values)
+            elif spec.nuclei == "include":
+                values = np.where(nuclear, values, np.float32(0))
+            out[k] = values[iy, ix]
+        return out
+
+
+def _otsu(values: np.ndarray, bins: int = 256) -> float:
+    """Otsu's threshold of *values*: pixels above it are foreground."""
+    values = np.asarray(values, dtype=np.float64)
+    values = values[np.isfinite(values)]
+    if values.size == 0:
+        return 0.0
+    low, high = float(values.min()), float(values.max())
+    if low == high:
+        return high
+    hist, edges = np.histogram(values, bins=bins, range=(low, high))
+    centres = (edges[:-1] + edges[1:]) / 2.0
+    w0 = np.cumsum(hist).astype(np.float64)
+    w1 = w0[-1] - w0
+    m0 = np.cumsum(hist * centres)
+    mu0 = np.divide(m0, w0, out=np.zeros_like(m0), where=w0 > 0)
+    mu1 = np.divide(m0[-1] - m0, w1, out=np.zeros_like(m0), where=w1 > 0)
+    between = w0[:-1] * w1[:-1] * (mu0[:-1] - mu1[:-1]) ** 2
+    return float(centres[int(np.argmax(between))])
+
+
 def _rng(seed: int, *keys: int) -> np.random.Generator:
     return np.random.default_rng([int(seed), *[int(k) for k in keys]])
 
@@ -204,6 +459,63 @@ class Statistics:
     channel_norm: np.ndarray  # (C,)
     pixel_threshold: float
     shapes: Dict[str, Tuple[int, int]] = field(default_factory=dict)
+    #: The nuclear channel's scale and threshold, when nuclei come from a channel.
+    nuclei_norm: float = 1.0
+    nuclei_threshold: Optional[float] = None
+
+    @property
+    def nuclei(self) -> _NucleiScale:
+        return _NucleiScale(self.nuclei_norm, self.nuclei_threshold)
+
+
+def nuclear_scale(
+    fovs: Sequence[str], opener: Opener, params: PixelClusterParams, progress: Optional[Progress] = None
+) -> _NucleiScale:
+    """The nuclear channel's step-1 scale and threshold (Otsu's unless one is given).
+
+    Reads only the nuclear channel, tile by tile, blurred as the run will blur it.
+    """
+    source = params.nuclei
+    scale = _NucleiScale(1.0, None if source is None else source.threshold)
+    if not params.needs_nuclei or source.channel is None:
+        return scale
+    from scipy import ndimage
+
+    position = params.inputs.index(source.channel)
+    quantiles = np.full((len(fovs), 1), np.nan)
+    samples: List[np.ndarray] = []
+    per_fov = max(10_000, int(params.threshold_sample) // max(1, len(fovs)))
+    margin = _reach(source.smooth)
+    for index, fov in enumerate(fovs):
+        arrays, close = opener(fov)
+        try:
+            shape = _shape_of(arrays, fov)
+            n_pixels = shape[0] * shape[1]
+            stats_fraction = min(1.0, params.stats_max_pixels / n_pixels)
+            sample_fraction = min(1.0, per_fov / n_pixels)
+            rng = _rng(params.seed, 4, index)
+            positives, picked = [], []
+            for ys, xs, _, _ in _tiles(shape, params.tile_size, 0):
+                oy, ox, iy, ix = _grow(ys, xs, margin, shape)
+                image = np.asarray(arrays[position][oy, ox], dtype=np.float32)
+                if source.smooth > 0:
+                    image = ndimage.gaussian_filter(image, sigma=source.smooth)
+                flat = image[iy, ix].ravel()
+                chosen = flat[rng.random(flat.size) < stats_fraction] if stats_fraction < 1.0 else flat
+                positives.append(chosen[chosen > 0])
+                picked.append(flat[rng.random(flat.size) < sample_fraction])
+            values = np.concatenate(positives)
+            if values.size:
+                quantiles[index, 0] = np.quantile(values, params.channel_quantile)
+            samples.append(np.concatenate(picked))
+        finally:
+            close()
+        if progress is not None:
+            progress("nuclei", index + 1, len(fovs), fov)
+    scale.norm = float(_mean_or_one(quantiles)[0])
+    if scale.threshold is None:
+        scale.threshold = _otsu(np.concatenate(samples) / scale.norm)
+    return scale
 
 
 def compute_statistics(
@@ -216,11 +528,13 @@ def compute_statistics(
     shapes: Dict[str, Tuple[int, int]] = {}
     per_fov_threshold_pixels = max(10_000, int(params.threshold_sample) // max(1, len(fovs)))
 
+    nuclei = nuclear_scale(fovs, opener, params, progress)
     for index, fov in enumerate(fovs):
         arrays, close = opener(fov)
         try:
             shape = _shape_of(arrays, fov)
             shapes[fov] = shape
+            source = _Source(arrays, params, nuclei)
             n_pixels = shape[0] * shape[1]
             stats_fraction = min(1.0, params.stats_max_pixels / n_pixels)
             threshold_fraction = min(1.0, per_fov_threshold_pixels / n_pixels)
@@ -228,7 +542,7 @@ def compute_statistics(
             positives: List[List[np.ndarray]] = [[] for _ in range(n_channels)]
             vectors: List[np.ndarray] = []
             for ys, xs, _, _ in _tiles(shape, params.tile_size, 0):
-                block = _read(arrays, ys, xs)
+                block = source.read(ys, xs, shape)
                 flat = block.reshape(n_channels, -1)
                 if stats_fraction < 1.0:
                     picked = flat[:, rng.random(flat.shape[1]) < stats_fraction]
@@ -256,7 +570,13 @@ def compute_statistics(
             summed = (sample / channel_norm.astype(np.float32)).sum(axis=1)
             thresholds.append(float(np.quantile(summed, params.threshold_quantile)))
     pixel_threshold = float(np.mean(thresholds)) if thresholds else 0.0
-    return Statistics(channel_norm=channel_norm, pixel_threshold=pixel_threshold, shapes=shapes)
+    return Statistics(
+        channel_norm=channel_norm,
+        pixel_threshold=pixel_threshold,
+        shapes=shapes,
+        nuclei_norm=nuclei.norm,
+        nuclei_threshold=nuclei.threshold,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -293,8 +613,9 @@ def _blocks(
     arrays: Sequence, shape: Tuple[int, int], params: PixelClusterParams, stats: Statistics
 ) -> Iterator[Tuple[slice, slice, np.ndarray, np.ndarray]]:
     halo = params.halo
+    source = _Source(arrays, params, stats.nuclei)
     for ys, xs, oy, ox in _tiles(shape, params.tile_size, halo):
-        block = _read(arrays, oy, ox)
+        block = source.read(oy, ox, shape)
         inner = (slice(ys.start - oy.start, ys.stop - oy.start), slice(xs.start - ox.start, xs.stop - ox.start))
         keep, rows = preprocess_block(block, inner, params, stats.channel_norm, stats.pixel_threshold)
         yield ys, xs, keep, rows
@@ -526,12 +847,28 @@ class ResultStore:
         """Remove this result's files, and only those."""
         import shutil
 
+        fovs = set()
         if self.model_path.exists():
-            fovs = json.loads(self.model_path.read_text()).get("fovs", [])
-            for fov in fovs:
-                self.class_path(fov).unlink(missing_ok=True)
+            fovs.update(json.loads(self.model_path.read_text()).get("fovs", []))
+        nodes = self.folder / NODES_DIR
+        if nodes.is_dir():
+            # A run stopped before its model was written still has node images.
+            fovs.update(p.stem for p in nodes.glob("*.tiff"))
+        for fov in fovs:
+            self.class_path(fov).unlink(missing_ok=True)
         if self.folder.exists():
             shutil.rmtree(self.folder)
+
+    def move_to(self, root) -> "ResultStore":
+        """Move this result's files under *root* (same name); returns the new store."""
+        target = ResultStore(root, self.name)
+        fovs = list(self.read_model().get("fovs", [])) if self.exists() else []
+        target.root.mkdir(parents=True, exist_ok=True)
+        self.folder.replace(target.folder)
+        for fov in fovs:
+            if self.class_path(fov).exists():
+                self.class_path(fov).replace(target.class_path(fov))
+        return target
 
     def write_nodes(self, fov: str, image: np.ndarray) -> None:
         import tifffile
@@ -580,6 +917,9 @@ class PixelClusterResult:
     cap: float = 3.0
     class_names: Dict[int, str] = field(default_factory=dict)
     store: Optional[ResultStore] = None
+    #: The nuclear channel's scale and the threshold used, when nuclei came from a channel.
+    nuclei_norm: float = 1.0
+    nuclei_threshold: Optional[float] = None
     #: Node images, kept here only when no store is used.
     node_images: Dict[str, np.ndarray] = field(default_factory=dict)
 
@@ -633,7 +973,14 @@ class PixelClusterResult:
             "ueler_version": __version__,
             "created": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
             "method": "pixie-equivalent preprocessing; pyFlowSOM SOM; average-linkage metaclustering",
-            "params": {**asdict(self.params), "channels": list(self.params.channels)},
+            "params": {
+                **asdict(self.params),
+                # A channel without a recipe is written as its name, as in version 1.
+                "channels": [spec.channel if spec.is_raw else asdict(spec) for spec in self.params.channels],
+            },
+            "channel_labels": list(self.params.channel_names),
+            "nuclei_norm": self.nuclei_norm,
+            "nuclei_threshold": self.nuclei_threshold,
             "cap": self.cap,
             "fovs": list(self.fovs),
             "channel_norm": self.channel_norm.tolist(),
@@ -659,6 +1006,7 @@ class PixelClusterResult:
         store = ResultStore(root, name)
         model = store.read_model()
         params = dict(model["params"])
+        # Version 1 stored plain channel names; PixelClusterParams reads both.
         params["channels"] = tuple(params["channels"])
         return cls(
             params=PixelClusterParams(**params),
@@ -673,6 +1021,8 @@ class PixelClusterResult:
             cap=float(model.get("cap", 3.0)),
             class_names={int(k): v for k, v in model.get("class_names", {}).items()},
             store=store,
+            nuclei_norm=float(model.get("nuclei_norm", 1.0)),
+            nuclei_threshold=model.get("nuclei_threshold"),
         )
 
 
@@ -698,41 +1048,63 @@ def cluster_pixels(
     if not fovs:
         raise ValueError("choose at least one FOV")
     _require_pyflowsom()
-    store = None
+    import shutil
+
+    store = final = staging = None
     node_images: Dict[str, np.ndarray] = {}
     if out_dir is not None:
-        store = ResultStore(out_dir, name)
-        if store.exists() or store.folder.exists():
-            if not overwrite:
-                raise FileExistsError(
-                    f"a pixel clustering result named '{name}' already exists in {out_dir}; "
-                    "choose another name or pass overwrite=True"
-                )
-            store.clear()
+        final = ResultStore(out_dir, name)
+        if (final.exists() or final.folder.exists()) and not overwrite:
+            raise FileExistsError(
+                f"a pixel clustering result named '{name}' already exists in {out_dir}; "
+                "choose another name or pass overwrite=True"
+            )
+        staging = Path(out_dir) / f"{STAGING_PREFIX}{name}"
+        if staging.exists():  # left behind by a run that was killed
+            shutil.rmtree(staging)
+        store = ResultStore(staging, name)
         sink = store.write_nodes
     else:
         sink = node_images.__setitem__
 
     started = time.perf_counter()
-    stats = compute_statistics(fovs, opener, params, progress)
-    sample, post_norm = draw_sample(fovs, opener, params, stats, progress)
-    nodes = train_som(sample, post_norm, params)
-    sums, counts = assign_pixels(fovs, opener, params, stats, post_norm, nodes, sink, progress)
-    result = PixelClusterResult(
-        params=params,
-        fovs=fovs,
-        channel_norm=stats.channel_norm,
-        pixel_threshold=stats.pixel_threshold,
-        post_norm=post_norm,
-        nodes=nodes,
-        node_sums=sums,
-        node_counts=counts,
-        lut=metacluster(sums, counts, n_classes, cap),
-        cap=float(cap),
-        store=store,
-        node_images=node_images,
-    )
-    result.save()
+    try:
+        stats = compute_statistics(fovs, opener, params, progress)
+        sample, post_norm = draw_sample(fovs, opener, params, stats, progress)
+        if progress is not None:
+            progress("train", 0, 1, "")
+        nodes = train_som(sample, post_norm, params)
+        if progress is not None:
+            progress("train", 1, 1, "")
+        sums, counts = assign_pixels(fovs, opener, params, stats, post_norm, nodes, sink, progress)
+        result = PixelClusterResult(
+            params=params,
+            fovs=fovs,
+            channel_norm=stats.channel_norm,
+            pixel_threshold=stats.pixel_threshold,
+            post_norm=post_norm,
+            nodes=nodes,
+            node_sums=sums,
+            node_counts=counts,
+            lut=metacluster(sums, counts, n_classes, cap),
+            cap=float(cap),
+            store=store,
+            node_images=node_images,
+            nuclei_norm=stats.nuclei_norm,
+            nuclei_threshold=stats.nuclei_threshold,
+        )
+        result.save()
+        if final is not None:
+            # Only now is an earlier result of this name replaced.
+            final.clear()
+            result.store = store.move_to(out_dir)
+            shutil.rmtree(staging)
+    except BaseException:
+        # A failed or cancelled run leaves nothing behind, and an earlier
+        # result of the same name as it was.
+        if staging is not None and staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+        raise
     logger.info(
         "[pixel clustering] %d FOV(s), %d training pixels, %d classes in %.1f s.",
         len(fovs), sample.shape[0], result.n_classes, time.perf_counter() - started,
@@ -743,11 +1115,18 @@ def cluster_pixels(
 # ---------------------------------------------------------------------------
 # Viewer helpers
 # ---------------------------------------------------------------------------
-def viewer_opener(viewer, channels: Sequence[str]) -> Opener:
-    """An :data:`Opener` reading full-resolution channels through the viewer's data source."""
-    from .fov_reader import open_channels
+def viewer_opener(viewer, channels) -> Opener:
+    """An :data:`Opener` reading full-resolution data through the viewer's data source.
 
-    wanted = [str(c) for c in channels]
+    *channels* is a :class:`PixelClusterParams` (its raw inputs, and its nuclear
+    mask if any) or a sequence of channel names.
+    """
+    from .fov_reader import open_channels, open_masks
+
+    if isinstance(channels, PixelClusterParams):
+        wanted, mask = list(channels.inputs), channels.nuclear_mask
+    else:
+        wanted, mask = [str(c) for c in channels], None
 
     def opener(fov: str):
         names, arrays, close = open_channels(viewer, fov, wanted)
@@ -756,9 +1135,24 @@ def viewer_opener(viewer, channels: Sequence[str]) -> Opener:
         if missing:
             close()
             raise KeyError(f"FOV '{fov}' has no channel(s) {', '.join(missing)}")
-        return [by_name[c] for c in wanted], close
+        out = [by_name[c] for c in wanted]
+        if mask is not None:
+            masks = open_masks(viewer, fov, [mask])
+            if mask not in masks:
+                close()
+                raise KeyError(f"FOV '{fov}' has no mask '{mask}'")
+            out.append(masks[mask])
+        return out, close
 
     return opener
+
+
+def list_results(root) -> List[str]:
+    """Names of the pixel clustering results stored under *root*, sorted."""
+    root = Path(root)
+    if not root.is_dir():
+        return []
+    return sorted(p.name for p in root.iterdir() if (p / MODEL_FILE).is_file())
 
 
 def pixel_annotation_dir(viewer) -> Path:
@@ -786,7 +1180,8 @@ def cluster_viewer_pixels(
     """Cluster the pixels of *fovs* (default: the FOV on screen) of a viewer.
 
     Extra keyword arguments are :class:`PixelClusterParams` fields. Results go to
-    :func:`pixel_annotation_dir`.
+    :func:`pixel_annotation_dir`, and the viewer shows them as the pixel
+    annotation *name* as soon as the run ends.
     """
     if fovs is None:
         current = getattr(getattr(getattr(viewer, "ui_component", None), "image_selector", None), "value", None)
@@ -794,9 +1189,9 @@ def cluster_viewer_pixels(
             raise ValueError("no FOV is shown; pass fovs=[...]")
         fovs = [current]
     settings = PixelClusterParams(channels=tuple(channels), **params)
-    return cluster_pixels(
+    result = cluster_pixels(
         fovs,
-        viewer_opener(viewer, settings.channels),
+        viewer_opener(viewer, settings),
         settings,
         n_classes=n_classes,
         cap=cap,
@@ -805,3 +1200,7 @@ def cluster_viewer_pixels(
         overwrite=overwrite,
         progress=progress,
     )
+    show = getattr(viewer, "add_pixel_annotations", None)
+    if callable(show):
+        show(result)
+    return result

@@ -33,6 +33,9 @@ resulting cluster label into a cell-table column.
 !!! note "Optional dependency"
     FlowSOM needs the `pyFlowSOM` package. If it isn't installed, the rest of UELer still works — only
     this plugin raises "pyFlowSOM is required to run the FlowSOM plugin" when you click Run.
+    Install it with `pip install --no-deps pyFlowSOM`: without `--no-deps`, pip downgrades numpy to 1.x, because pyFlowSOM's metadata asks for it, which breaks other packages. pyFlowSOM itself runs on numpy 2.
+
+To cluster **pixels** rather than cells, without a segmentation, see [Pixel Annotations and Pixel Clustering](pixel-clustering.md).
 
 ---
 

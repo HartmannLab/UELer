@@ -1,6 +1,6 @@
 # Pixel clustering: annotate pixels without a segmentation
 
-**Status:** phase 1 built (2026-12-08): the method in `ueler/pixel_clustering.py`, no UI. Phases 2–3 open. To ship as 0.6.2-beta2.
+**Status:** phase 1 built (2026-12-08): the method in `ueler/pixel_clustering.py`. Phase 2 built (2026-12-08 and 2026-12-11): pixel annotations added while the viewer runs, from the notebook or the panel, the section always shown, and the **Pixel clustering** panel, which runs in the background. Phase 2c built (2026-12-11): per-channel smoothing and nuclear exclusion computed while reading. Open: the classes moved into the Heatmap plugin (phase 2b, planned) and Pixie's class names (phase 3). To ship as 0.6.2-beta2.
 
 ## Problem
 
@@ -31,9 +31,9 @@ Same preprocessing order, defaults and SOM engine as Pixie (ark-analysis `create
 | 9. Node profiles | mean row-normalised channel value per SOM node, pixel count per node | — |
 | 10. Meta-clustering | node profiles z-scored per channel, clipped to ±cap, hierarchical clustering into k classes | k = 20, cap = 3 |
 
-Two points to check against `ark/phenotyping/cluster_helpers.py` before building, because the summary above did not read it: where exactly step 6 is applied (training and assignment both, per the template notebook), and whether Pixie's consensus clustering (resampled hierarchical clustering) differs enough from plain average-linkage hierarchical clustering to matter. Phase 1 uses plain hierarchical clustering with `scipy.cluster.hierarchy`, as the cell heatmap does, and the docs say so; consensus resampling is a later option.
+One point to check against `ark/phenotyping/cluster_helpers.py`, which the summary above did not read: where exactly step 6 is applied (training and assignment both, per the template notebook). Step 10 uses hierarchical clustering with `scipy.cluster.hierarchy`, as the cell heatmap does; this is treated as the same grouping as Pixie's consensus hierarchical clustering (decided 2026-12-08), so no separate consensus step is planned.
 
-The optional Pixie pre-steps (extra smoothing of single channels, nuclear exclusion) are not part of the method; a user can do them by preparing a channel beforehand.
+The optional Pixie pre-steps (extra smoothing of single channels, nuclear exclusion) were left out of phase 1 and added in phase 2c, computed per tile while reading; see below.
 
 ## Design: images in, images out, no pixel table
 
@@ -69,7 +69,9 @@ The annotation layer reads from one folder and is hidden when there is none (`an
                                  node → class map, class names, per-node profiles and counts
 ```
 
-The viewer loads annotations from `annotations_folder` **and** from this folder, and shows the layer when either has files. A name used in both is an error at run time, not silently merged. Writing inside the dataset folder is avoided because remote and read-only sources have none.
+The viewer loads annotations from `annotations_folder`, from folders added while it runs, and from this folder, in that order, and shows the layer when any has files. A name found in more than one folder is taken from the first, with a warning naming the file skipped (changed from "an error" when built: refusing would hide every layer of the FOV over one clash). Writing inside the dataset folder is avoided because remote and read-only sources have none.
+
+A run writes into `<root>/.partial-<name>/` and moves its files into place only when it succeeds (added when the panel was built: the first version cleared an earlier result of the same name before running, so a cancelled replacement lost it). Result names cannot start with `.`, so the staging folder never clashes with a result, and the loader, which reads only the top level, never shows it.
 
 The class names go to `annotation_class_labels[<name>]`, so the legend shows them and the existing palette editor edits them. `model.json` is the record of what was run; it also allows applying the trained model to further FOVs later without retraining (later option).
 
@@ -83,10 +85,10 @@ The class names go to `annotation_class_labels[<name>]`, so the legend shows the
 
 - **Input:** channel picker (the shared `build_channel_picker`), FOVs (current FOV by default, or a list), result name.
 - **Settings** (collapsed): blur σ, the three quantiles, SOM size, passes, subset fraction, seed, tile size.
-- **Run**, with progress per pass and FOV in the status bar; runs FOV by FOV so the kernel stays responsive between FOVs.
-- **Classes:** a heatmap of the z-scored node profiles with the dendrogram, a "number of classes" input, the resulting class profiles, and a name field per class. **Apply** writes the class images and names and shows the layer.
+- **Run** on a background thread (changed from "FOV by FOV between kernel turns" at the maintainer's request), with a progress bar over the four stages and FOVs, a status line, and **Cancel**. The run is refused up front for fewer than two channels, no FOV, a bad name, a name already used without **Replace**, or a name that another annotation folder already holds (that folder would win and hide the result).
+- **Classes:** a result picker over every saved result, a heatmap of the **class** mean profiles (each channel scaled to its highest class mean), a name field per class with its share of pixels, **Apply names**, and **Regroup** with a number of classes. Built without the node heatmap and dendrogram of the first plan: the class heatmap is what naming needs, and a node view is only useful with moving nodes between classes by hand, which is not built (`PixelClusterResult.set_lut` exists for it).
 
-The cell heatmap plugin is built around cell-table rows and is not reused; the panel draws its own compact heatmap with `scipy` and Matplotlib, as `run_flowsom.py` already imports. Reusing the main heatmap for node profiles is a later option if the two diverge in features users ask for.
+The cell heatmap plugin is built around cell-table rows and is not reused; the panel draws its own compact heatmap with Matplotlib on an Agg canvas. Reusing the main heatmap for node profiles is a later option if the two diverge in features users ask for.
 
 ### Dependencies
 
@@ -110,10 +112,113 @@ The cell heatmap plugin is built around cell-table rows and is not reused; the p
 
 ### Phase 2: viewer and panel
 
-1. Load annotations from the second folder; the layer appears after the first run without a restart.
-2. The panel as described.
-3. Tests: the second folder is loaded and shown; a name clash is refused; class names reach the legend.
-4. Docs: a new page `docs/tutorials/pixel-clustering.md` (what it does, the method and its Pixie defaults, the scale it is meant for, where results are stored); a line in `clustering-annotation.md` and the user-interface page; FAQ entry for `pyFlowSOM`.
+1. ~~Load annotations from the second folder; the layer appears after the first run without a restart.~~ Built, and widened (2026-12-08): annotations of any kind can be added while the viewer runs, from a folder, from arrays or from a clustering result, with `viewer.add_pixel_annotations(...)` or the **Add folder** button; the **Pixel annotations** section is always shown, so nothing has to be set up before the viewer starts. See the record below.
+2. ~~The panel as described.~~ Built (2026-12-11), running in the background; see the record below.
+3. ~~Tests: the second folder is loaded and shown; a name clash is refused; class names reach the legend.~~ Built with item 1.
+4. ~~Docs: a new page `docs/tutorials/pixel-clustering.md`, a line in `clustering-annotation.md` and the user-interface page, FAQ entry for `pyFlowSOM`.~~ Built with item 1, for the notebook; the panel's part with item 2.
+
+### Phase 2b: name and group the classes in the heatmap plugin (plan, 2026-12-11)
+
+**Problem.** The panel built in phase 2 draws its own class heatmap and offers **Regroup** and a name field per class. That duplicates, in a weaker form, what the **Heatmap** plugin already does for cells: one row per cluster, z-scored profiles, a dendrogram with a cut the user drags, moving a row to another meta-cluster by hand (`meta_cluster_revised`), naming and colouring meta-clusters, and saving the result. The pixel step after the SOM is the same operation with SOM nodes as the rows and pixel classes as the meta-clusters. One tool for both is less code, and users learn it once.
+
+**What stands in the way today** (`ueler/viewer/plugin/heatmap.py`, `heatmap_layers.py`):
+
+- the rows come only from the cell table: `prepare_heatmap_data` groups `cell_table` by the cluster column (medians), and there are about 50 other references to the cell table in the layers;
+- **Save** writes a cell-table column (`save_to_cell_table`);
+- clicking a row shows, highlights or traces **cells** (`display_cells`, `highlight_cells`, `trace_cluster`, scatter and histogram links);
+- the plugin loads only with a cell table, and only in the footer;
+- `cut_tree` gives 0-based meta-cluster ids, while a pixel annotation needs 1..k, with 0 meaning no class.
+
+**Approach: a profile source behind the heatmap.**
+
+1. **A small source interface**, chosen by a **Source:** control in the heatmap. Each source provides:
+   - the row profiles, a channels × rows table;
+   - a row count per row, shown as row size;
+   - the default cut;
+   - a "save" action;
+   - whether rows link to cells.
+
+   Two sources:
+   - **Cell table (today's behaviour, unchanged):** grouped medians of the chosen cluster column; save to a column; cell links on.
+   - **Pixel clustering result:** the rows are the result's SOM nodes, from `model.json`, with no reading of images. Nodes with no pixels are left out, and their class stays 0. Save writes the node → class lookup and the class names (`PixelClusterResult.set_lut`, which rewrites the class images), passes the colours to the annotation palette, and calls `viewer.add_pixel_annotations(result)`. Cell links are off.
+2. **Match the method for the pixel source** so that its first cut reproduces `metacluster`:
+   - node **means**: Pixie uses means, and medians would need another pass over every pixel;
+   - z-scored per channel across nodes and capped at ±3, with a **Cap** input that only the pixel source shows;
+   - average linkage and Euclidean distance (already the heatmap's defaults);
+   - a first cut at the height that gives the run's number of classes, rather than the heatmap's mid-range default.
+
+   Class numbers are 1..k by size, as now; renumbering after a manual move keeps names and colours attached to their class.
+3. **Row interactions for the pixel source behave as for cells** (maintainer's decision):
+   - with **Main viewer** ticked, clicking a row (a SOM node), or selecting several rows or a meta-cluster in the colour bar, highlights those pixels in the FOV on screen. This is the counterpart of `highlight_cells`, which highlights a cluster's cells through `set_mask_ids`. Pixels have no mask outline, so this needs a new highlight overlay, drawn from the FOV's node image (`node_image == node`) over the image and the pixel annotation, and cleared like the mask highlight;
+   - **Trace**: clicking a pixel in the viewer selects its node's row (`trace_cluster` reads a cell's cluster from the table; the pixel source reads the node image at the clicked position);
+   - the gallery, scatter and histogram links need cells; for the pixel source their checkboxes are hidden.
+4. **Load the heatmap without a cell table**, with only the pixel source offered. It stays in the footer.
+5. **Slim the Pixel clustering panel to the run:** channels, FOVs, settings, **Run**/**Cancel** in the background, and a saved-results list with **Open in heatmap**. A finished run opens in the heatmap too. Its own heatmap, **Regroup** and name fields are removed. The notebook API (`regroup`, `set_class_names`, `set_lut`) stays.
+6. **Tests:**
+   - the pixel source's rows, counts and default cut match `metacluster` for the same result;
+   - a cut, a manual move and names saved through the heatmap rewrite the class images and `model.json`;
+   - the cell-table source is unaffected (existing heatmap tests);
+   - the heatmap loads with no cell table;
+   - with **Main viewer** ticked, a row click highlights that node's pixels in the FOV on screen, and **Trace** from a clicked pixel selects its node's row;
+   - **Save checkpoint** is disabled for a pixel result, and switching source with unsaved edits asks first.
+7. **Docs:** the pixel-clustering page moves its naming and regrouping to the heatmap; the heatmap page gets a pixel-source section.
+
+**Decisions (2026-12-11):**
+
+- **Switching sources** asks before discarding unsaved cuts and edits, through the viewer's confirmation dialog (`PluginBase.confirm`); one state per source is not kept. Confirmed by the maintainer.
+- **Cell-annotation checkpoints skip pixel results.** **Save checkpoint** (Cell Annotation, `export_heatmap_state`) is disabled with a note while the heatmap shows a pixel result, because every **Save** there already writes the lookup, names and colours to the result's `model.json`, and opening the result restores them. What is not kept is a history of versions; adding pixel results to checkpoints is a later option.
+- **Row clicks behave as for cells** (step 3).
+
+**Ruled out:**
+
+- **Feeding the heatmap a fake cell table** (one row per node). It would get the plot for free, but every cell link, the save path and the checkpoint would act on rows that are not cells.
+- **Keeping both heatmaps.** Two ways to name and regroup the same classes would drift apart.
+
+### Phase 2c: per-channel smoothing and nuclear exclusion, computed while reading (plan, 2026-12-11; built, see the record below)
+
+**Problem.** Pixie has two optional steps before clustering, which phase 1 left out (see [Method](#method)):
+
+- `smooth_channels`: an extra Gaussian blur, with its own sigma, on channels the user names. It is meant for sparse or speckled markers;
+- `filter_with_nuclear_mask`: sets a channel to zero inside nuclei (or outside them), using a nuclear segmentation. It is meant for membrane and cytoplasmic markers.
+
+Pixie writes each result as a new channel image (`<chan>_smoothed`, `<chan>_nuc_exclude`) and clusters that. Doing the same in UELer would mean writing image data into the dataset, which is awkward for OME-TIFF and SpatialData and impossible for remote or read-only sources.
+
+**Approach: compute them per tile, inside pixel clustering only** (maintainer's decision: no viewer-wide computed channels for now). Both steps are per channel and local, and the method already reads every FOV tile by tile with a margin, so they run on each tile as it is read. No image is written.
+
+1. **A channel becomes a recipe.**
+   - `PixelClusterParams.channels` accepts, besides a name, a `ChannelSpec(channel, smooth=0, nuclei=None)`. `nuclei` is `None`, `"exclude"` (zero inside nuclei) or `"include"` (zero outside them); the names are Pixie's (`_nuc_exclude`, `_nuc_include`). A plain name stays a raw channel, so existing calls and saved results are unchanged.
+   - One nuclear definition per run, `PixelClusterParams.nuclei_source`, as Pixie uses one nuclear segmentation. Both kinds are supported (maintainer's decision):
+     - **a mask:** `NucleiSource(mask="<mask name>")`, where a pixel is nuclear when its label is not 0;
+     - **a nuclear channel:** `NucleiSource(channel="DNA", threshold=None, smooth=1.0)`, for data without a segmentation. A pixel is nuclear when the channel, lightly blurred, is above the threshold. The threshold is on the channel's normalised scale (divided by its 99th percentile, as in step 1). `None` means Otsu's threshold, computed on the pixel sample the statistics pass already draws, and recorded in the model.
+2. **One tile function for every pass.** Each tile goes through the same steps: read raw, apply the extra blur, then zero inside or outside nuclei. Every pass (statistics, sample, assign) then applies the usual steps to the result. This matches Pixie, whose derived channel is clustered like any other. Smoothing comes before masking, so the nuclear edge stays sharp. Checked in ark before building: both steps live in `pixel_cluster_utils.py`, and each reads the raw channel. Combining them in Pixie means filtering a `<chan>_smoothed` channel, which is smooth-then-mask. Pixie's usual blur (`blur_factor`) is then applied to the derived channels like any other.
+3. **Exact at tile edges.** The tile margin becomes the reach of the largest extra blur plus that of the standard blur (`int(4σ + 0.5)` each), and the mask or nuclear channel is read over the same padded window. The existing test that tiles reproduce the whole-image computation is extended to the new steps.
+4. **Masks at full resolution.** The SpatialData export's `_masks` (disk read, not the viewer's display cache, so hidden labels are not lost) moves to `ueler/fov_reader.py` as `open_masks(viewer, fov, names)`, beside `open_channels`. The export uses it from there. `viewer_opener` takes the nuclear source and returns the nuclear image with the channels.
+5. **Checked before the run:**
+   - the mask or nuclear channel must exist for every chosen FOV;
+   - a recipe that asks for nuclei needs a nuclear source;
+   - an extra sigma must be positive.
+6. **Recorded:**
+   - `model.json` stores each recipe, the nuclear source and the threshold used. `FORMAT_VERSION` becomes 2, and a version-1 model reads as raw channels.
+   - Channel labels shown in the heatmap and the panel name the steps, for example `CD45 (σ 3, nuclei excluded)`.
+7. **Panel:**
+   - each chosen channel gets **Smooth σ** (0 = off) and **Nuclei:** (keep / exclude / only);
+   - a **Nuclei from:** control offers the loaded masks or a nuclear channel, with **Threshold** (empty = automatic) and **Blur σ**;
+   - the controls appear only when a channel asks for nuclei.
+8. **Tests:**
+   - smoothing and masking per tile equal the whole-image result across tile edges;
+   - exclude and only, from a mask and from a channel threshold;
+   - Otsu's threshold recorded and reused;
+   - recipes in `model.json`, and a version-1 model still loads;
+   - refusals before the run;
+   - the panel's per-channel controls.
+9. **Docs:** the pixel-clustering page gets the two options and how they map to Pixie's steps. The note in [Method](#method) that they are left out is replaced.
+
+**Ruled out:**
+
+- **Writing derived channel images into the dataset**, Pixie's way. It is source-specific, doubles the storage of every channel used, and cannot be done for remote or read-only sources.
+- **Viewer-wide computed channels**, which could be displayed and exported too. The viewer draws downsampled views, so a blur would have to be computed at full resolution and reduced on every pan and zoom. Later option, if wanted for viewing.
+
+**Independent of phase 2b:** this changes the run, while 2b changes the class step. Either can go first. 2b's heatmap shows the recipe labels from item 6 when 2c is built.
 
 ### Phase 3: Pixie output
 
@@ -123,8 +228,9 @@ Read class names for a pixel annotation from a mapping CSV of class number → n
 
 - Per-cell class fractions in the cell table when a mask exists (`bincount` over (cell label, class) pairs).
 - Apply a saved model to further FOVs without retraining.
-- Consensus clustering as in Pixie.
 - Map mode: show pixel classes across a slide.
+- Move a node to another class by hand in the panel (a node heatmap; `set_lut` is there). Covered by phase 2b.
+- Computed channels (smoothed, nuclear-filtered) available to the whole viewer for display and export, not only inside pixel clustering.
 
 ## **Update Summary: phase 1, the method without UI (commit pending)**
 
@@ -148,7 +254,7 @@ The method of the plan, as a module with no widgets, plus the shared channel rea
 - **Classes numbered by size:**
   `fcluster` numbers groups by dendrogram order, which changes with small input changes; numbering by pixel count makes class 1 always the largest.
 - **Not done in phase 1:**
-  the two checks against ark's `cluster_helpers.py` named in the Method section (where the step-5 scale is applied, and how consensus clustering differs). The code applies step 5 to both training and assignment, as the template notebook's text says.
+  the check against ark's `cluster_helpers.py` named in the Method section: where the second channel scale (step 6 of the Method table) is applied. The code applies it to both training and assignment, as the template notebook's text says. Consensus clustering needs no change: it is treated as the same grouping as step 10 (decided 2026-12-08).
 
 ---
 
@@ -169,3 +275,137 @@ python -m unittest discover -s tests -t .
 - ✅ 23 tests OK on Python 3.10 and 3.12 with pyFlowSOM; without it, the 3 tests that need the real SOM are skipped.
 - ✅ Full suite: 1757 tests OK on Python 3.12, OK with 34 skipped on 3.10.
 - Timing on synthetic sparse-count FOVs, tiles of 512: 1024² × 40 channels 2.7 s (assignment 1.1 s), 2048² × 40 channels 10.3 s, four 1024² × 40-channel FOVs 9.4 s.
+
+## **Update Summary: phase 2, first part: pixel annotations added while the viewer runs (commit pending)**
+
+Showing a pixel annotation needed an annotation folder chosen before the viewer started; without one the section was hidden, and a SpatialData or BioImage Archive viewer could not show one at all. The maintainer asked for a way to turn pixel annotations on from the notebook, and if possible from the GUI, with the section always shown.
+
+---
+
+### **Actions Taken**
+- **Several folders instead of one:**
+  `load_annotations_for_fov` takes a list of folders; the viewer passes `annotations_folder`, then folders added at runtime, then its own `pixel_annotations/` under the dataset's settings folder (`_annotation_folders`). The first folder wins a name clash, with a warning. The dataset's own folder comes first because it is what the user passed explicitly. UELer's own folder is resolved for every data source, which is what makes stored results come back on SpatialData and BIA viewers.
+- **`add_pixel_annotations(source, name=None, *, class_names=None, overwrite=False, show=True)`:**
+  a folder (read in place, registered), a mapping of FOV to array (validated, then written to UELer's own folder so it persists), or a `PixelClusterResult` (its store's root is UELer's own folder, so nothing is registered; its class names are applied). It then clears the annotation caches, rereads the FOV on screen, selects and shows the first new layer and rebuilds the controls. `cluster_viewer_pixels` calls it at the end of a run.
+- **Arrays are validated before anything is written,** so a bad FOV in the middle of a mapping does not leave a half-written layer: 2-D, whole non-negative numbers (booleans and whole-number floats accepted), a FOV of the dataset, and the FOV's size when the FOV is in the image cache. Unloaded FOVs are not opened to check their size, which would read every channel. For OME-TIFF, SpatialData and BIA FOVs the cache holds an `OMEFovWrapper`, whose channels come at the current downsample factor; the size is taken from its level-0 `shape` instead. The first version read the channels and would have refused a correct full-size array on a downsampled view; found while trying the call on the MIBI-TOF sample.
+- **A clustering result's name cannot be overwritten with arrays:** its class images are derived from its node images and lookup, and writing arrays over them would leave `model.json` describing something else.
+- **The section is always shown:** `_rebuild_controls` always adds **Pixel annotations**. Empty, it shows a short explanation and the **Add pixel annotations** box (folder picker or text field, **Add folder** button, a result line); otherwise the box follows the usual controls.
+- **Two extractions for the reload:** `_load_annotations_into_cache(fov)` (from `load_fov`) and `_refresh_annotation_selector()` (from the FOV switch). The BIA annotation prefetch is now guarded on the source having annotations; it used to be unreachable for sources without them, which is no longer true.
+- **Ruled out:**
+  - **Keeping arrays in memory only.** It would be simpler, but they would be gone with the kernel, and the loader works on files; writing them to UELer's folder gives persistence and one code path.
+  - **Hiding the section until there is something in it.** The maintainer chose to always show it, so the feature can be found from the GUI.
+
+---
+
+### **Files Changed**
+- `ueler/data_loader.py` — `load_annotations_for_fov` reads several folders.
+- `ueler/viewer/main_viewer.py` — annotation folders, `add_pixel_annotations`, the button handler, the reload, the two extractions, the always-shown section.
+- `ueler/viewer/ui_components.py` — the **Add pixel annotations** box and the new empty-section text.
+- `ueler/pixel_clustering.py` — `cluster_viewer_pixels` shows its result.
+- `tests/test_pixel_annotations_runtime.py` — new; 15 tests.
+- `docs/tutorials/pixel-clustering.md` — new page; `docs/tutorials/user-interface.md`, `docs/tutorials/clustering-annotation.md`, `docs/faq.md`, `docs/tutorials/index.md`, `mkdocs.yml` updated.
+- `README.md`, `doc/log.md`.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_pixel_annotations_runtime tests.test_pixel_clustering
+python -m unittest discover -s tests -t .
+```
+- ✅ Full suite: 1772 tests OK on Python 3.12, OK with 34 skipped on 3.10.
+- ✅ `mkdocs build --strict` without warnings.
+- ✅ Real viewers driven by a script on a folder dataset and on an in-memory SpatialData object: section present when empty, clustering result shown and rendered, arrays with class names, FOV switch, a reopened viewer finding the stored result.
+
+## **Update Summary: phase 2, the pixel clustering panel, run in the background (commit pending)**
+
+Pixel clustering ran only from the notebook. The maintainer asked for the panel of the plan, with the run in the background so a long run over many FOVs does not block the kernel.
+
+---
+
+### **Actions Taken**
+- **The panel, `PixelClusteringPlugin`** (`ueler/viewer/plugin/pixel_clustering.py`, SidePlots id `pixel_clustering_output`, title **Pixel clustering**): channels from the viewer's channel list (refreshed on FOV change), FOVs (the one on screen first, or **All FOVs**), result name, **Replace**, number of classes, a collapsed **Settings** accordion with every `PixelClusterParams` field a user would change, **Run**, **Cancel**, a progress bar and a status line; below, the **Classes** part (result picker, class heatmap, name fields, **Apply names**, **Regroup**).
+- **Background run:** the click handler captures the kernel's asyncio loop (`asyncio.get_running_loop()`; ipykernel runs widget callbacks inside it) and starts a daemon `threading.Thread` that calls `cluster_pixels` directly. Progress, the finish and errors are handed back with `loop.call_soon_threadsafe`, because widgets may only be touched from the kernel's thread; showing the result on the viewer (`add_pixel_annotations`) happens in the finish callback, on that thread. Without a running loop (scripts, tests) the run is synchronous, so the same code is testable. **Regroup** uses the same runner, since it rewrites every FOV's class image.
+- **Cancel** sets a `threading.Event`; the progress callback raises `RunCancelled` at the next report, which is at most one FOV of one stage away. `cluster_pixels` now cleans up on any exception, so no partial files remain.
+- **Staged writes in `cluster_pixels`:** found while checking the panel with real widgets: cancelling a run with **Replace** ticked deleted the earlier result, because the store was cleared before the run. The run now writes to `<root>/.partial-<name>/` and replaces the earlier result only on success (`ResultStore.move_to`); a staging folder left by a killed kernel is removed by the next run of that name.
+- **Library additions:** a `"train"` progress stage around the SOM (0 of 1 before, 1 of 1 after), so the bar does not sit still through training; `list_results(root)`; `ResultStore.clear` also finds FOVs from node images when the model was never written.
+- **`add_pixel_annotations` resets a clustering result's legend labels** before applying its names, so a regroup to fewer classes does not leave names of classes that no longer exist.
+- **The panel loads without a cell table** (`display_ui` allow-list), since pixel clustering is meant for data without a segmentation.
+- **Ruled out:**
+  - **`ThreadPoolExecutor` or `asyncio.to_thread`.** One run at a time is all the panel allows, and a plain thread with the loop captured in the handler keeps the main-thread rule explicit.
+  - **Running the panel through `cluster_viewer_pixels`.** It calls `add_pixel_annotations` at the end, which would touch widgets from the worker thread.
+  - **A multiprocessing worker.** It would avoid the GIL, but the expensive parts (NumPy, SciPy, BLAS, pyFlowSOM's compiled training) release it already, and a process would need the reader rebuilt from picklable state for every data source.
+
+---
+
+### **Files Changed**
+- `ueler/viewer/plugin/pixel_clustering.py` — new; the panel.
+- `ueler/pixel_clustering.py` — staged writes, cleanup on failure, the `"train"` stage, `list_results`, `ResultStore.move_to`.
+- `ueler/viewer/main_viewer.py` — clustering-result labels replaced, not merged.
+- `ueler/viewer/ui_components.py` — the panel loads without a cell table.
+- `tests/test_pixel_clustering_panel.py` — new; 14 tests. `tests/test_pixel_clustering.py` — 3 new tests, progress test updated.
+- `docs/tutorials/pixel-clustering.md`, `docs/tutorials/user-interface.md`, `README.md`, `doc/log.md`.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_pixel_clustering tests.test_pixel_clustering_panel tests.test_pixel_annotations_runtime
+python -m unittest discover -s tests -t .
+```
+- ✅ See `doc/log.md` for the suite counts.
+- ✅ Real widgets, real pyFlowSOM and a real asyncio loop, outside the test stubs: `run()` returned at once, the loop kept running, the work ran on the worker thread, the bar reached its end and the heatmap was drawn; a cancelled replacement kept the earlier result.
+- ✅ On the public MIBI-TOF sample (SpatialData), the panel was loaded by the plugin loader, clustered the 3 FOVs in the background, showed the result as the active pixel annotation, carried a class name to the legend, and regrouped to 3 classes.
+
+## **Update Summary: phase 2c, per-channel smoothing and nuclear exclusion computed while reading (commit pending)**
+
+Pixie's two optional pre-steps were missing, and Pixie's way of doing them, writing derived channel images, does not fit UELer's read-only and remote sources. The maintainer asked for both nuclear sources (a mask, or a nuclear channel for data without a segmentation), and for the steps to stay inside pixel clustering for now.
+
+---
+
+### **Actions Taken**
+- **Checked ark first:**
+  - `smooth_channels` is `gaussian_filter(raw, sigma)`, written as `<chan>_smoothed`;
+  - `filter_with_nuclear_mask` reads `<fov>_nuclear.tiff`, takes `label > 0` as nuclear, and zeroes the raw channel inside (`exclude=True`, `_nuc_exclude`) or outside (`_nuc_include`) the nuclei;
+  - the notebook smooths, then filters, then lists the derived channels, and `create_fov_pixel_data` applies `blur_factor` to them as well.
+
+  UELer follows all of this. Where both steps apply to one channel, smoothing comes first, the only combination Pixie can express.
+- **Recipes in the parameters:** `ChannelSpec(channel, smooth, nuclei)` and `NucleiSource(mask=… | channel=…, threshold=None, smooth=1)`. `PixelClusterParams.channels` accepts names, specs or mappings, and stores specs. Its new properties:
+  - `channel_names`, the labels;
+  - `inputs`, the raw channels, each read once, with the nuclear channel last;
+  - `nuclear_mask`;
+  - `needs_nuclei`;
+  - `pre_halo`.
+
+  A nuclear source that no channel uses is ignored.
+- **One prepared reader, `_Source`:** every pass reads through it, so the statistics, sample and assign passes all see the same values. It grows the window by `pre_halo` (the furthest extra blur or nuclear blur), prepares the channels and crops back. Tiles therefore equal the whole-image computation, and a test checks this against a single-tile run. Plain channels skip all of this and read as before.
+- **A nuclei pass** (`nuclear_scale`, progress stage `"nuclei"`) runs only for a nuclear channel. It reads that channel alone, blurred, and records its step-1 scale (mean per-FOV 99th percentile, like the others). It also records Otsu's threshold on a pixel sample, unless a threshold was given. Otsu is computed in NumPy (`_otsu`, identical to scikit-image's `threshold_otsu` on the same values), because scikit-image is stubbed in the tests and is not otherwise needed here.
+- **Masks at full resolution:** `fov_reader.open_masks(viewer, fov, names)`, moved from the SpatialData export, which now calls it. `viewer_opener` accepts the run's parameters and appends the nuclear mask after the channels, or raises naming the FOV that lacks it.
+- **Model format 2:** `model.json` stores the recipes (a channel without one is still written as its name), `nuclei`, `channel_labels`, `nuclei_norm` and `nuclei_threshold`. A version-1 model loads as plain channels.
+- **Panel:** a collapsed **Channel options** section with one row per chosen channel (**Smooth σ**, **Nuclei:** keep / exclude nuclei / nuclei only). A **Nuclei from:** box appears when a row needs nuclei, listing the masks seen so far and the channels, with **Threshold** (empty means Otsu) and **Nuclear blur σ**. The progress bar counts the nuclei pass when there is one, and the class heatmap labels channels by recipe.
+- **Departures from the plan:**
+  - the mask or nuclear channel is not checked for every FOV before the run. That would open every FOV once more, which is slow for remote sources. A missing one fails the run at the start of the first pass, naming the FOV, and staging means nothing is kept;
+  - the panel offers one version per channel; listing a channel both raw and prepared is possible from the notebook.
+- **Ruled out:** as in the plan, writing derived images, and computed channels for the whole viewer (on the "Later" list).
+
+---
+
+### **Files Changed**
+- `ueler/pixel_clustering.py` — `ChannelSpec`, `NucleiSource`, `_Source`, `nuclear_scale`, `_otsu`, the wider read window, model format 2, `viewer_opener` with masks.
+- `ueler/fov_reader.py` — `open_masks`. `ueler/spatialdata_export.py` — uses it.
+- `ueler/viewer/plugin/pixel_clustering.py` — **Channel options** and **Nuclei from:**.
+- `tests/test_pixel_clustering.py` — 9 new tests (`RecipeTests`). `tests/test_pixel_clustering_panel.py` — 3 new tests, opener stand-in maps inputs by name.
+- `docs/tutorials/pixel-clustering.md`, `README.md`, `doc/log.md`.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_pixel_clustering tests.test_pixel_clustering_panel
+python -m unittest discover -s tests -t .
+```
+- ✅ Full suite: 1800 tests OK on Python 3.12, OK with 34 skipped on 3.10.
+- ✅ The public MIBI-TOF sample, through the panel in a real viewer:
+  - channel `0` smoothed (σ 3), channel `1` with nuclei excluded and nuclei from channel `2` (Otsu 0.356): 3 FOVs in 2.3 s, labels recorded, the bar reaching 13 of 13;
+  - nuclei from the store's `labels` mask, read by `open_masks` from the SpatialData store.
+

@@ -88,6 +88,7 @@ nav:
           - Regions of Interest: tutorials/roi-manager.md
           - Map Mode: tutorials/map-mode.md
           - SpatialData and OME-Zarr: tutorials/spatialdata.md
+          - Pixel Annotations and Clustering: tutorials/pixel-clustering.md
           - Batch Export: tutorials/export.md
       - Single-Cell Analysis:
           - Working with a Cell Table: tutorials/cell-table.md

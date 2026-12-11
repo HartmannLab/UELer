@@ -33,6 +33,8 @@ Everything here works on images alone — no cell table required.
 | [Display Settings](display-settings.md) | Set the viewer up so it shows your data correctly — pixel size, cache, downsampling, contrast |
 | [Regions of Interest](roi-manager.md) | Capture, tag, and browse ROIs that persist across sessions |
 | [Map Mode](map-mode.md) | Stitch multiple FOVs into one spatial canvas *(opt-in feature)* |
+| [SpatialData and OME-Zarr](spatialdata.md) | Open SpatialData stores and OME-Zarr images, and export results back to SpatialData |
+| [Pixel Annotations and Clustering](pixel-clustering.md) | Show class maps per pixel, and make them by clustering pixels, without a segmentation |
 | [Batch Export](export.md) | Export full FOVs, ROIs, and single-cell crops to image files |
 
 ---

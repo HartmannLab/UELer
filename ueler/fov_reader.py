@@ -8,9 +8,9 @@ or its memory.
 
 from __future__ import annotations
 
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-__all__ = ["data_source", "frame_index", "open_channels"]
+__all__ = ["data_source", "frame_index", "open_channels", "open_masks"]
 
 
 def data_source(viewer):
@@ -79,3 +79,25 @@ def open_channels(
         arrays.append(array)
     close = getattr(wrapper, "close", None) or (lambda: None)
     return wanted, arrays, close
+
+
+def open_masks(viewer, fov: str, names: Optional[Sequence[str]] = None) -> Dict[str, Any]:
+    """``{mask name: label image}`` of *fov* at full resolution, as stored.
+
+    Read from the masks folder (or the data source's, prefetched first for a
+    BioImage Archive study), not from the viewer's mask cache: the cache may hold
+    labels hidden for display. *names* restricts the result; ``None`` means every
+    mask. Empty when the dataset has no masks.
+    """
+    from .data_loader import load_masks_for_fov
+
+    if not getattr(viewer, "masks_available", False) or not getattr(viewer, "masks_folder", None):
+        return {}
+    source = data_source(viewer)
+    if getattr(viewer, "_fov_mode", None) == "bia" and source is not None and hasattr(source, "prefetch_masks"):
+        source.prefetch_masks(fov)
+    masks = load_masks_for_fov(fov, viewer.masks_folder, set())
+    if names is not None:
+        wanted = set(str(n) for n in names)
+        masks = {k: v for k, v in masks.items() if k in wanted}
+    return masks
