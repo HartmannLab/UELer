@@ -11,11 +11,12 @@ from ueler.viewer.observable import Observable
 from ueler.viewer.plugin.plugin_base import PluginBase
 from ueler.viewer.plugin.heatmap_adapter import HeatmapModeAdapter
 from ueler.viewer.plugin.heatmap_layers import DataLayer, InteractionLayer, DisplayLayer
+from ueler.viewer.plugin._heatmap_pixel_source import PixelSourceLayer
 from ueler.viewer.plugin import _chart_common
 
 _logger = logging.getLogger(__name__)
 
-class HeatmapDisplay(DataLayer, InteractionLayer, DisplayLayer, PluginBase):
+class HeatmapDisplay(PixelSourceLayer, DataLayer, InteractionLayer, DisplayLayer, PluginBase):
     def __init__(self, main_viewer, width, height):
         super().__init__(main_viewer, width, height)
         self.SidePlots_id = "heatmap_output"
@@ -30,6 +31,9 @@ class HeatmapDisplay(DataLayer, InteractionLayer, DisplayLayer, PluginBase):
         self.height = height
 
         self.adapter = HeatmapModeAdapter(mode="wide")
+        # Rows come from the cell table (None) or a pixel clustering result.
+        self.pixel_source = None
+        self._unsaved = False
 
         self.ui_component = UiComponent(self)
         self.data = Data()
@@ -64,6 +68,7 @@ class HeatmapDisplay(DataLayer, InteractionLayer, DisplayLayer, PluginBase):
         }
 
         self.initiate_ui()
+        self.refresh_sources()
         self._initialize_meta_cluster_registry()
         self.setup_widget_observers()
         # Prime the Assign tab controls to reflect any restored selection state.
@@ -118,6 +123,22 @@ class UiComponent:
             parent.main_viewer
         )
         self.channel_selector = self.channel_selector_bundle.tags
+        # What the rows are: the cell table, or a pixel clustering result's SOM
+        # nodes. Picking only chooses; Open switches, asking first if there are
+        # unsaved edits.
+        self.source_dropdown = Dropdown(
+            options=[],
+            description='Source:',
+            style={'description_width': 'auto'},
+            layout=Layout(width='99%')
+        )
+        self.source_open_button = Button(
+            description='Open',
+            icon='folder-open',
+            tooltip='Show the chosen source in the heatmap',
+        )
+        self.source_open_button.on_click(parent.open_selected_source)
+        self.source_status = HTML(value='')
         cluster_columns = categorical_columns(table_schema(parent.main_viewer))
         self.high_level_cluster_dropdown = Dropdown(
             options=cluster_columns,

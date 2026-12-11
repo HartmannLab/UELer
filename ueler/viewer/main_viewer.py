@@ -69,6 +69,9 @@ from .frame_encoding import available_frame_formats, install_frame_encoder
 from .ipympl_guard import install_canvas_message_guard
 from .widget_frontend_check import warn_about_widget_frontend
 from .confirm_dialog import confirm_via, escape_name
+
+#: Fill colour of the pixel highlight (the pixels of a selected SOM node).
+PIXEL_HIGHLIGHT_COLOR = "#ffd400"
 from .data_mapping import (
     CELL_TABLE_FIELDS,
     MASK_FIELD,
@@ -558,6 +561,9 @@ class ImageMaskViewer:
         # Initialize current downsample factor
         self.downsample_factors = DOWNSAMPLE_FACTORS
         self.current_downsample_factor = 8  # Initial downsample factor
+        # (fov, boolean full-resolution array) drawn over the image; set by the Heatmap
+        # plugin to show the pixels of a selected SOM node (see set_pixel_highlight).
+        self.pixel_highlight = None
         # While the view is dragged with the pan tool, render at most this many
         # pixels across it; the frame on release is sharp again. Coarse frames
         # are cheaper to composite and much smaller to send to the browser.
@@ -4561,6 +4567,39 @@ class ImageMaskViewer:
     # ------------------------------------------------------------------
     # Adding pixel annotations while the viewer runs
     # ------------------------------------------------------------------
+    def set_pixel_highlight(self, fov, array) -> None:
+        """Draw *array* (boolean, full resolution) over FOV *fov*; ``(None, None)`` clears it.
+
+        Used by the Heatmap plugin to show the pixels of the selected SOM node of
+        a pixel clustering result. Only the single-FOV view draws it.
+        """
+        new = None if fov is None or array is None else (str(fov), np.asarray(array, dtype=bool))
+        if new is None and self.pixel_highlight is None:
+            return
+        self.pixel_highlight = new
+        try:
+            self.update_display(self.current_downsample_factor)
+        except Exception:  # pragma: no cover - a redraw failure must not break the caller
+            logger.debug("pixel highlight redraw failed", exc_info=True)
+
+    def resolve_last_clicked_pixel(self):
+        """``(fov, x, y)`` in full-resolution pixels of the last click in the image, or None."""
+        display = getattr(self, "image_display", None)
+        click = getattr(display, "last_click_viewport", None)
+        if click is None:
+            return None
+        x_px, y_px = click
+        if self._map_mode_active and self._active_map_id:
+            hit = self.resolve_map_pixel_to_fov(x_px, y_px, map_id=self._active_map_id)
+            if hit is None:
+                return None
+            return hit.fov_name, int(math.floor(hit.local_x_px)), int(math.floor(hit.local_y_px))
+        selector = getattr(self.ui_component, "image_selector", None)
+        fov = selector.value if selector is not None else None
+        if not fov:
+            return None
+        return fov, int(math.floor(x_px)), int(math.floor(y_px))
+
     def add_pixel_annotations(
         self,
         source,
@@ -5232,6 +5271,19 @@ class ImageMaskViewer:
                 selected_masks,
                 downsample_factor,
                 region_ds,
+            )
+
+        pixel_highlight = getattr(self, "pixel_highlight", None)
+        if pixel_highlight is not None and pixel_highlight[0] == fov_name:
+            highlight_ds = np.asarray(pixel_highlight[1])[::downsample_factor, ::downsample_factor]
+            mask_settings.append(
+                MaskRenderSettings(
+                    array=highlight_ds.astype(np.uint8, copy=False),
+                    color=to_rgb(PIXEL_HIGHLIGHT_COLOR),
+                    alpha=0.6,
+                    mode="fill",
+                    downsample_factor=downsample_factor,
+                )
             )
 
         level_cache = getattr(self, "channel_level_cache", None)

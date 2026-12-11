@@ -377,6 +377,16 @@ class CellAnnotationPlugin(PluginBase):
         if self._heatmap_plugin is None:
             self._set_status("Cannot save: Heatmap plugin not loaded.", error=True)
             return None
+        pixel_source = getattr(self._heatmap_plugin, "pixel_source", None)
+        if pixel_source is not None:
+            # Checkpoints record cell annotation; a pixel clustering result keeps
+            # its classes, names and colours in its own folder (Save to pixel result).
+            self._set_status(
+                f"Not saved: the heatmap shows pixel clusters '{pixel_source.name}', whose classes are "
+                "saved with the result itself (Save to pixel result in the heatmap).",
+                error=True,
+            )
+            return None
 
         _logger.debug("[cell_annotation] save_checkpoint: exporting heatmap state")
         try:

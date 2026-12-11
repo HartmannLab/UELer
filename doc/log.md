@@ -1,4 +1,14 @@
 ### v0.6.2-beta1
+**Pixel clustering: classes grouped, named and coloured in the Heatmap plugin**
+
+- **The Heatmap plugin takes a pixel clustering result as its rows** (`ueler/viewer/plugin/_heatmap_pixel_source.py`): **Source:** and **Open** in the **Setup** tab switch from the cell table to a saved result. Rows are the result's SOM nodes, with their mean profiles z-scored and capped as the method does, and the tree starts cut at the result's number of classes, so the meta-clusters are the saved classes. **Save to pixel result** rewrites the class images, the names and the annotation's colours; reopening restores them, including nodes moved by hand.
+- **Linked to the image as for cells:** with **Main viewer** ticked, a row click highlights that node's pixels in the FOV on screen (`viewer.set_pixel_highlight`); **Cluster** in the **Trace** tab selects the node of the last clicked pixel (`viewer.resolve_last_clicked_pixel`).
+- **Switching source with unsaved changes asks first.** Cell Annotation checkpoints are not written while a pixel result is shown; the result keeps its own state.
+- **The heatmap loads without a cell table**, offering only pixel results.
+- **Pixel clustering panel:** its class heatmap, **Regroup** and name fields are replaced by **Open in heatmap**, and a finished run opens there. Classes left in the viewer's default grey take the heatmap's colours.
+- **Heatmap count bars** (cells and pixels): the cluster names are no longer repeated under the bars, the bars hang from the top so each starts next to its cluster's name, and the axis title sits under the bars. Crowded cluster labels (such as 100 SOM nodes) stand upright, shrink to the column width and, if still too small, label every other column; the bars are placed below the longest label.
+- Plan and record: `dev_note/issue_tracking/pixel_clustering.md`.
+
 **Pixel clustering: per-channel smoothing and nuclear exclusion, computed while reading**
 
 - **Pixie's two optional pre-steps** (`ueler/pixel_clustering.py`):

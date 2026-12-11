@@ -474,6 +474,19 @@ class HeatmapTickAlignmentTests(unittest.TestCase):
         self.assertEqual(axis.xticklabel_kwargs.get("rotation"), 45)
         self.assertEqual(axis.xticklabel_kwargs.get("ha"), "right")
 
+    def test_crowded_cluster_labels_stand_upright_and_fit_their_columns(self):
+        style_of = heatmap_layers_module._cluster_tick_style
+        figure = SimpleNamespace(get_figwidth=lambda: 6.0)
+        axis = SimpleNamespace(figure=figure, get_position=lambda: SimpleNamespace(width=0.8))
+        few = style_of(axis, ["A", "B", "C"])
+        self.assertEqual((few["rotation"], few["step"]), (45, 1))
+        many = style_of(axis, [str(n) for n in range(100)])
+        column_pt = 0.8 * 6.0 * 72 / 100
+        self.assertEqual(many["rotation"], 90)
+        self.assertLessEqual(many["fontsize"], column_pt * many["step"])
+        self.assertGreater(many["step"], 1)  # 3.5 pt columns: every other label
+        self.assertGreater(many["height_in"], 0)
+
     def test_vertical_ticks_keep_existing_ordering(self):
         axis = TickAxisStub()
         adapter = SimpleNamespace(is_wide=lambda: False)

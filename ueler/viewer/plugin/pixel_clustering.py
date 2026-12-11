@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import asyncio
 import html
-import io
 import logging
 import threading
 from pathlib import Path
@@ -34,7 +33,6 @@ from ipywidgets import (
     Checkbox,
     Dropdown,
     HBox,
-    Image,
     IntProgress,
     Layout,
     SelectMultiple,
@@ -65,7 +63,7 @@ class RunCancelled(Exception):
 
 
 class PixelClusteringPlugin(PluginBase):
-    """Side panel: choose channels and FOVs, cluster their pixels, name the classes."""
+    """Side panel: choose channels and FOVs and cluster their pixels; classes are edited in the Heatmap plugin."""
 
     def __init__(self, main_viewer, width, height):
         super().__init__(main_viewer, width, height)
@@ -77,7 +75,6 @@ class PixelClusteringPlugin(PluginBase):
         self._cancel = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._loop = None
-        self._name_inputs: Dict[int, Text] = {}
         self._build_widgets()
         self.initiate_ui()
         self.refresh_results()
@@ -164,21 +161,15 @@ class PixelClusteringPlugin(PluginBase):
 
         self.result_dropdown = Dropdown(options=[], description="Result:", style=auto, layout=Layout(width="100%"))
         self.result_dropdown.observe(self._on_result_selected, names="value")
-        self.regroup_classes = BoundedIntText(value=20, min=2, max=500, description="Classes:", style=auto, layout=Layout(width="150px"))
-        self.regroup_button = Button(description="Regroup", icon="sitemap", tooltip="Group the SOM nodes into this many classes again; names are reset")
-        self.regroup_button.on_click(self.regroup)
-        self.profile_image = Image(format="png", layout=Layout(width="100%"))
-        self.names_box = VBox([], layout=column_block_layout(max_height="300px", overflow_y="auto"))
-        self.apply_names_button = Button(description="Apply names", icon="check", tooltip="Save the class names and show them in the legend")
-        self.apply_names_button.on_click(self.apply_names)
+        self.result_summary = HTML(value="")
+        self.open_heatmap_button = Button(
+            description="Open in heatmap",
+            icon="th",
+            tooltip="Show this result's SOM nodes in the Heatmap plugin, where the classes are grouped, named and coloured",
+        )
+        self.open_heatmap_button.on_click(self.open_in_heatmap)
         self.classes_box = VBox(
-            [
-                self.result_dropdown,
-                HBox([self.regroup_classes, self.regroup_button]),
-                self.profile_image,
-                self.names_box,
-                self.apply_names_button,
-            ],
+            [self.result_dropdown, self.result_summary, self.open_heatmap_button],
             layout=column_block_layout(gap="6px"),
         )
 
@@ -199,7 +190,7 @@ class PixelClusteringPlugin(PluginBase):
             ],
             layout=column_block_layout(gap="6px"),
         )
-        self.ui = VBox([run_box, HTML("<b>Classes</b>"), self.classes_box], layout=column_block_layout(gap="8px"))
+        self.ui = VBox([run_box, HTML("<b>Results</b>"), self.classes_box], layout=column_block_layout(gap="8px"))
 
     # ------------------------------------------------------------------
     # Viewer state
@@ -309,8 +300,6 @@ class PixelClusteringPlugin(PluginBase):
         self._running = running
         self.run_button.disabled = running
         self.cancel_button.disabled = not running
-        self.regroup_button.disabled = running
-        self.apply_names_button.disabled = running
 
     # ------------------------------------------------------------------
     # Background execution
@@ -493,6 +482,11 @@ class PixelClusteringPlugin(PluginBase):
             f"Done: {len(result.fovs)} FOV(s), {result.n_classes} classes, "
             f"{int(counts.sum()):,} pixels clustered. Shown as the pixel annotation '{self.result_dropdown.value}'."
         )
+        if self._heatmap() is not None and self.open_in_heatmap():
+            self._say(
+                f"Done: {len(result.fovs)} FOV(s), {result.n_classes} classes, {int(counts.sum()):,} pixels clustered. "
+                f"Shown as the pixel annotation '{self.result_dropdown.value}' and opened in the heatmap."
+            )
 
     def _show_on_viewer(self, result) -> None:
         add = getattr(self.main_viewer, "add_pixel_annotations", None)
@@ -504,7 +498,7 @@ class PixelClusteringPlugin(PluginBase):
                 self._say(f"Saved, but the viewer could not show it: {exc}", error=True)
 
     # ------------------------------------------------------------------
-    # Classes
+    # Results
     # ------------------------------------------------------------------
     def refresh_results(self, select: Optional[str] = None) -> None:
         from ...pixel_clustering import list_results
@@ -520,7 +514,7 @@ class PixelClusteringPlugin(PluginBase):
         self.result_dropdown.value = current
         if current is None:
             self.result = None
-            self._render_classes()
+            self._render_summary()
         else:
             # Called directly as well as through the observer: loading the same
             # name twice only redraws.
@@ -533,98 +527,49 @@ class PixelClusteringPlugin(PluginBase):
         if not name:
             return
         if self.result is not None and self.result.store is not None and self.result.store.name == name:
-            self._render_classes()
+            self._render_summary()
             return
         try:
             self.result = PixelClusterResult.load(self._result_root(), name)
         except Exception as exc:  # noqa: BLE001 - a damaged model must not break the panel
             self.result = None
             self._say(f"Could not open '{name}': {exc}", error=True)
-        self._render_classes()
+        self._render_summary()
 
-    def _render_classes(self) -> None:
+    def _render_summary(self) -> None:
         result = self.result
-        self._name_inputs = {}
+        self.open_heatmap_button.disabled = result is None
         if result is None:
-            self.names_box.children = (HTML("<i>No clustering result yet.</i>"),)
-            self.profile_image.value = b""
+            self.result_summary.value = "<i>No clustering result yet.</i>"
             return
-        means, counts = result.profiles()
-        total = max(int(counts.sum()), 1)
-        self.regroup_classes.value = max(2, result.n_classes)
-        rows = []
-        for k in range(1, result.n_classes + 1):
-            share = 100.0 * counts[k - 1] / total
-            box = Text(
-                value=result.class_names.get(k, ""),
-                placeholder="class name",
-                description=f"{k} ({share:.1f}%)",
-                style={"description_width": "90px"},
-                layout=Layout(width="100%"),
-            )
-            self._name_inputs[k] = box
-            rows.append(box)
-        self.names_box.children = tuple(rows)
-        self.profile_image.value = _profile_png(means, counts, list(result.params.channel_names), result.class_names)
+        named = len(result.class_names)
+        channels = ", ".join(result.params.channel_names)
+        self.result_summary.value = (
+            f"<small>{result.n_classes} classes ({named} named) from {len(result.fovs)} FOV(s); "
+            f"channels: {html.escape(channels)}. Group, name and colour the classes in the Heatmap plugin.</small>"
+        )
 
-    def regroup(self, _button=None) -> None:
-        """Group the nodes into a new number of classes; rewrites the class images."""
-        result = self.result
-        if result is None or self._running:
-            return
-        n_classes = int(self.regroup_classes.value)
-        self.progress_bar.value = 0
-        self._say(f"Regrouping into {n_classes} classes…")
+    def _heatmap(self):
+        sideplots = getattr(self.main_viewer, "SidePlots", None)
+        heatmap = getattr(sideplots, "heatmap_output", None) if sideplots is not None else None
+        return heatmap if callable(getattr(heatmap, "open_pixel_result", None)) else None
 
-        def done(_value, error):
-            if error is not None:
-                self._say(f"Regrouping failed: {error}", error=True)
-                return
-            self._render_classes()
-            self._show_on_viewer(result)
-            self._say(f"Regrouped into {result.n_classes} classes; class names were reset.")
-
-        self._start(lambda: result.regroup(n_classes), done)
-
-    def apply_names(self, _button=None) -> None:
-        result = self.result
-        if result is None or self._running:
-            return
-        result.set_class_names({k: box.value for k, box in self._name_inputs.items()})
-        self._show_on_viewer(result)
-        self._render_classes()
-        self._say(f"Saved {len(result.class_names)} class name(s).")
-
-
-def _profile_png(means: np.ndarray, counts: np.ndarray, channels: List[str], names: Dict[int, str]) -> bytes:
-    """A heatmap of the class means, each channel scaled to its highest class mean."""
-    try:
-        from matplotlib.backends.backend_agg import FigureCanvasAgg
-        from matplotlib.figure import Figure
-    except Exception:  # pragma: no cover - matplotlib is a dependency; stubbed in tests
-        return b""
-    if means.size == 0:
-        return b""
-    top = means.max(axis=0)
-    scaled = np.divide(means, top, out=np.zeros_like(means), where=top > 0)
-    n_classes, n_channels = scaled.shape
-    try:
-        fig = Figure(figsize=(max(3.0, 0.28 * n_channels + 1.8), max(2.0, 0.24 * n_classes + 1.0)))
-        FigureCanvasAgg(fig)
-        ax = fig.add_subplot(111)
-        image = ax.imshow(scaled, aspect="auto", cmap="viridis", vmin=0, vmax=1, interpolation="nearest")
-        ax.set_xticks(range(n_channels))
-        ax.set_xticklabels(channels, rotation=90, fontsize=7)
-        ax.set_yticks(range(n_classes))
-        ax.set_yticklabels([f"{k} {names.get(k, '')}".strip() for k in range(1, n_classes + 1)], fontsize=7)
-        fig.colorbar(image, ax=ax, fraction=0.04, pad=0.02, label="share of channel max")
-        fig.tight_layout()
-        buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=90)
-        return buf.getvalue()
-    except Exception:  # pragma: no cover - the heatmap is a convenience
-        _logger.debug("[pixel clustering] could not draw the class profiles", exc_info=True)
-        return b""
+    def open_in_heatmap(self, _button=None) -> bool:
+        """Show the selected result in the Heatmap plugin; False if it is not loaded."""
+        name = self.result_dropdown.value
+        if not name:
+            return False
+        heatmap = self._heatmap()
+        if heatmap is None:
+            self._say("The Heatmap plugin is not loaded, so the classes cannot be edited here.", error=True)
+            return False
+        try:
+            heatmap.open_pixel_result(name)
+        except Exception as exc:  # noqa: BLE001 - the result stays saved and shown
+            _logger.warning("[pixel clustering] could not open the result in the heatmap", exc_info=True)
+            self._say(f"Could not open '{name}' in the heatmap: {exc}", error=True)
+            return False
+        return True
 
 
 __all__ = ["PixelClusteringPlugin", "RunCancelled"]

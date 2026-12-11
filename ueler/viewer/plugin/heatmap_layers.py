@@ -98,10 +98,61 @@ def _update_cutoff_line(adapter, dend_axis, cut_value, current_line):
     return dend_axis.axvline(x=cut_value, color="red", linestyle="--")
 
 
-def _append_hist_axis(adapter, divider, ax_heatmap):
+def _append_hist_axis(adapter, divider, ax_heatmap, cluster_leaves=None):
     if adapter.is_wide():
-        return divider.append_axes("bottom", size="15%", pad=0.4, sharex=ax_heatmap)
+        # Leave room for the heatmap's cluster labels, so the bars start below them.
+        pad = 0.4
+        if cluster_leaves:
+            pad = max(pad, _cluster_tick_style(ax_heatmap, cluster_leaves)["height_in"] + 0.1)
+        return divider.append_axes("bottom", size="15%", pad=pad, sharex=ax_heatmap)
     return divider.append_axes("right", size="15%", pad=0.4, sharey=ax_heatmap)
+
+
+#: Width of a label character relative to the font size (DejaVu Sans digits are 0.64 em).
+_CHAR_WIDTH_EM = 0.65
+_MIN_LABEL_PT = 5.0
+
+
+def _cluster_tick_style(ax_heatmap, cluster_leaves):
+    """How to label the heatmap's cluster columns so the labels do not overlap.
+
+    Few, short labels keep the 45° slant. When they would collide, they stand
+    upright, shrink to the column width, and, if that is still below a readable
+    size, only every *step*-th column is labelled. ``height_in`` is how far the
+    labels reach below the axis, for placing the count bars under them.
+    """
+    import math
+
+    from matplotlib import rcParams
+    from matplotlib.font_manager import FontProperties
+
+    count = max(len(cluster_leaves), 1)
+    longest = max((len(str(label)) for label in cluster_leaves), default=1)
+    base = FontProperties(size="small").get_size_in_points()
+    style = {"rotation": 45, "ha": "right", "fontsize": base, "step": 1}
+    figure = getattr(ax_heatmap, "figure", None)
+    try:
+        width_pt = ax_heatmap.get_position().width * figure.get_figwidth() * 72.0
+    except Exception:  # no figure (a stand-in axis): keep the default slant
+        width_pt = None
+    if width_pt:
+        column_pt = width_pt / count
+        # A 45° label takes about its font size times √2 across the axis.
+        if column_pt < base * 1.4 or longest * _CHAR_WIDTH_EM * base * 0.71 > column_pt * 6:
+            fontsize = min(base, column_pt * 0.9)
+            step = 1
+            if fontsize < _MIN_LABEL_PT:
+                step = math.ceil(_MIN_LABEL_PT / max(column_pt * 0.9, 1e-6))
+                fontsize = min(base, column_pt * step * 0.9)
+            style = {"rotation": 90, "ha": "center", "fontsize": fontsize, "step": step}
+    text_pt = longest * _CHAR_WIDTH_EM * style["fontsize"]
+    if style["rotation"] == 90:
+        height_pt = text_pt
+    else:
+        height_pt = (text_pt + style["fontsize"]) * 0.71
+    tick_pt = rcParams.get("xtick.major.size", 3.5) + rcParams.get("xtick.major.pad", 3.5)
+    style["height_in"] = (height_pt + tick_pt) / 72.0
+    return style
 
 
 def _tick_centers(count):
@@ -112,9 +163,12 @@ def _tick_centers(count):
 
 def _apply_heatmap_tick_labels(adapter, ax_heatmap, cluster_leaves, marker_leaves, cluster_label):
     if adapter.is_wide():
+        style = _cluster_tick_style(ax_heatmap, cluster_leaves)
+        step = style["step"]
         positions = _tick_centers(len(cluster_leaves))
         ax_heatmap.set_xticks(positions)
-        ax_heatmap.set_xticklabels(cluster_leaves, rotation=45, ha="right", fontsize="small")
+        labels = [label if index % step == 0 else "" for index, label in enumerate(cluster_leaves)]
+        ax_heatmap.set_xticklabels(labels, rotation=style["rotation"], ha=style["ha"], fontsize=style["fontsize"])
         if marker_leaves:
             ax_heatmap.set_yticks(_tick_centers(len(marker_leaves)))
             ax_heatmap.set_yticklabels(marker_leaves, fontsize="small")
@@ -128,7 +182,7 @@ def _apply_heatmap_tick_labels(adapter, ax_heatmap, cluster_leaves, marker_leave
     ax_heatmap.set_xticklabels(ax_heatmap.get_xticklabels(), rotation=45, ha="right")
 
 
-def _render_histogram(adapter, ax_hist, ax_heatmap, hist_series, cluster_leaves, marker_leaves, cluster_label):
+def _render_histogram(adapter, ax_hist, ax_heatmap, hist_series, cluster_leaves, marker_leaves, cluster_label, count_label="Cell count"):
     horizontal = adapter.is_wide()
     heatmap_ticks = ax_heatmap.get_xticks() if horizontal else ax_heatmap.get_yticks()
     if len(heatmap_ticks) != len(hist_series):
@@ -138,10 +192,14 @@ def _render_histogram(adapter, ax_hist, ax_heatmap, hist_series, cluster_leaves,
         display_values = hist_series.values
         ax_hist.bar(heatmap_ticks, display_values, width=0.7, color="purple", alpha=0.6)
         ax_hist.set_xlim(ax_heatmap.get_xlim())
-        ax_hist.set_xticks(heatmap_ticks)
-        ax_hist.set_xticklabels(cluster_leaves, rotation=45, ha="right", fontsize="small")
+        # The cluster names are already under the heatmap just above; repeating
+        # them here only doubles the clutter. The axis shares x with the heatmap,
+        # so its ticks are hidden rather than removed (removing would clear the heatmap's).
+        ax_hist.tick_params(axis="x", which="both", bottom=False, labelbottom=False)
         ax_hist.set_yticks([])
-        ax_hist.set_ylabel("Cell count")
+        ax_hist.set_ylabel(count_label)
+        # Bars hang from the top, so each starts next to its cluster's name.
+        ax_hist.invert_yaxis()
     else:
         display_values = list(reversed(hist_series.values))
         ax_hist.barh(heatmap_ticks, display_values, height=0.7, color="purple", alpha=0.6)
@@ -150,12 +208,32 @@ def _render_histogram(adapter, ax_hist, ax_heatmap, hist_series, cluster_leaves,
         ax_hist.set_xticks([])
 
     _apply_heatmap_tick_labels(adapter, ax_heatmap, cluster_leaves, marker_leaves, cluster_label)
+    if horizontal:
+        # The axis title goes under the count bars, below the heatmap's tick labels,
+        # instead of over the bars.
+        ax_heatmap.set_xlabel("")
+        ax_hist.set_xlabel(cluster_label)
 
 
 class DataLayer:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._cluster_assignment_cache = {}
+
+    # Hooks a row source can override (see ``_heatmap_pixel_source.PixelSourceLayer``);
+    # these are the cell-table behaviour.
+    def _heatmap_markers(self):
+        return list(self.ui_component.channel_selector.value)
+
+    def _row_counts(self, cluster_leaves, cluster_column, subset_on):
+        df = self.main_viewer.cell_table
+        subset = list(self.ui_component.subset_selector.value)
+        if subset:
+            df = df[df[subset_on].isin(subset)]
+        return df[cluster_column].value_counts(sort=False).reindex(cluster_leaves).fillna(0)
+
+    def _mark_unsaved(self):
+        self._unsaved = True
 
     def _cache_cluster_assignments(self):
         data = getattr(self, "heatmap_data", None)
@@ -470,6 +548,11 @@ class DataLayer:
         _logger.info("Data autosaved to %s", data_file)
 
     def prepare_heatmap_data(self):
+        if getattr(self, "pixel_source", None) is not None:
+            # SOM node profiles, already z-scored and capped as pixel clustering does.
+            self.heatmap_data = self.pixel_source.frame()
+            self._update_orientation_state()
+            return
         cluster_column = self.ui_component.high_level_cluster_dropdown.value
         subset_on = self.ui_component.subset_on_dropdown.value
 
@@ -531,10 +614,16 @@ class DataLayer:
         dendrogram_min = distances.min()
         dendrogram_max = distances.max()
         self.data.dendrogram_cut = dendrogram_min + (dendrogram_max - dendrogram_min) * 0.5
+        if getattr(self, "pixel_source", None) is not None:
+            # Start at the cut that gives the result's number of classes.
+            self.data.dendrogram_cut = self.pixel_source.cut_for(Z, self.pixel_source.result.n_classes)
 
         return Z
 
     def save_to_cell_table(self, *args):
+        if getattr(self, "pixel_source", None) is not None:
+            self.save_pixel_result()
+            return
         column_name = self.ui_component.column_name_text.value
         overwrite = self.ui_component.overwrite_checkbox.value
 
@@ -605,6 +694,8 @@ class DataLayer:
         self.display_row_colors_as_patches()
 
     def on_cell_table_change(self):
+        if hasattr(self, "refresh_sources"):
+            self.refresh_sources()
         cluster_columns = categorical_columns(table_schema(self.main_viewer))
         old_cluster = self.ui_component.high_level_cluster_dropdown.value
         self.ui_component.high_level_cluster_dropdown.options = cluster_columns
@@ -894,9 +985,9 @@ class InteractionLayer:
         # footer on load.
         if hasattr(self.main_viewer, 'refresh_bottom_panel'):
             self.main_viewer.refresh_bottom_panel()
-        self.main_viewer.SidePlots.chart_output.selected_indices.add_observer(
-            self.on_selected_indices_change
-        )
+        chart = getattr(self.main_viewer.SidePlots, "chart_output", None)
+        if chart is not None:  # absent without a cell table
+            chart.selected_indices.add_observer(self.on_selected_indices_change)
 
     def on_marker_sets_changed(self):
         """Keep the marker-set dropdown in sync with the left panel (issue #117).
@@ -929,10 +1020,6 @@ class InteractionLayer:
                 self.highlight_a_heatmap_grid(row_ind, col_ind)
                 self.heatmap_current_selection = (row_ind, col_ind)
                 _logger.debug("Clicked cluster: %s", cluster_label)
-                cell_count = self.main_viewer.cell_table[
-                    self.main_viewer.cell_table[self.ui_component.high_level_cluster_dropdown.value] == cluster_label
-                ].shape[0]
-                _logger.debug("cell number: %s", cell_count)
                 self.update_linked()
 
             elif dend_axis is not None and event.inaxes == dend_axis:
@@ -942,6 +1029,7 @@ class InteractionLayer:
                 value = self._dendrogram_coord_from_event(event)
                 if value is not None:
                     self.data.dendrogram_cut = value
+                    self._mark_unsaved()
                     _logger.debug("New dendrogram cutoff: %s", value)
                     self._draw_cutoff_line(dend_axis)
                     self.apply_new_cutoff()
@@ -1027,6 +1115,11 @@ class InteractionLayer:
         self.data.g.fig.canvas.draw()
 
     def update_linked(self):
+        if getattr(self, "pixel_source", None) is not None:
+            # Pixels have no cells, scatter points or gallery: only the viewer link.
+            if self.ui_component.main_viewer_checkbox.value:
+                self.highlight_pixels()
+            return
         if self.ui_component.main_viewer_checkbox.value:
             self.highlight_cells()
 
@@ -1197,6 +1290,9 @@ class InteractionLayer:
         _logger.info("Highlighted cells from cluster %s of %s in the main viewer.", cluster_label, high_level_cluster)
 
     def trace_cluster(self, *args):
+        if getattr(self, "pixel_source", None) is not None:
+            self.trace_pixel()
+            return
         selections = self.main_viewer.image_display.selected_masks_label
         if not selections:
             _logger.warning("Please select a cell in the main viewer.")
@@ -1269,7 +1365,7 @@ class InteractionLayer:
         cluster-wide, current-FOV projection.
         """
         checkbox = getattr(self.ui_component, 'follow_mv_checkbox', None)
-        if checkbox is None or not checkbox.value:
+        if checkbox is None or not checkbox.value or getattr(self, "pixel_source", None) is not None:
             return
         if getattr(self, 'heatmap_data', None) is None:
             return
@@ -1335,6 +1431,8 @@ class InteractionLayer:
             except TypeError:
                 selected_items = [selected_indices]
 
+        if getattr(self, "pixel_source", None) is not None:
+            return  # scatter points are cells; they do not map to SOM nodes
         selection_set = set(selected_items)
         normalized_selection = tuple(sorted(selection_set))
 
@@ -1416,6 +1514,7 @@ class InteractionLayer:
         cluster_labels = cluster_index.take(selection_positions)
 
         self.heatmap_data.loc[cluster_labels, 'meta_cluster_revised'] = new_cluster_id
+        self._mark_unsaved()
 
         self.display_row_colors_as_patches()
 
@@ -1436,6 +1535,7 @@ class InteractionLayer:
             return
 
         self.data.meta_cluster_names[selected_id] = new_name
+        self._mark_unsaved()
         self._refresh_meta_cluster_controls()
         self.ui_component.rename_cluster_dropdown.value = selected_id
         self.ui_component.cluster_id_dropdown.value = selected_id
@@ -1448,6 +1548,7 @@ class InteractionLayer:
 
         self.data.meta_cluster_names[new_id] = new_name
         self.data.meta_cluster_colors[new_id] = self._generate_meta_cluster_color(new_id)
+        self._mark_unsaved()
         self.ui_component.new_cluster_name.value = ""
 
         self._refresh_meta_cluster_controls()
@@ -1481,6 +1582,7 @@ class InteractionLayer:
 
         self.data.meta_cluster_names.pop(selected_id, None)
         self.data.meta_cluster_colors.pop(selected_id, None)
+        self._mark_unsaved()
         self._ensure_meta_cluster_entry(UNASSIGNED_META_CLUSTER_ID)
         self._refresh_meta_cluster_controls()
         self.ui_component.rename_cluster_dropdown.value = UNASSIGNED_META_CLUSTER_ID
@@ -1535,6 +1637,9 @@ class DisplayLayer:
         )
 
         setup = VBox([
+            HBox([self.ui_component.source_dropdown, self.ui_component.source_open_button],
+                 layout=Layout(gap='8px')),
+            self.ui_component.source_status,
             self.ui_component.high_level_cluster_dropdown,
             self.ui_component.subset_on_dropdown,
             self.ui_component.subset_selector,
@@ -1841,6 +1946,8 @@ class DisplayLayer:
         self._ensure_plot_canvas_attached()
 
     def _heatmap_colormap_settings(self):
+        if getattr(self, "pixel_source", None) is not None:
+            return {"cmap": "bwr", "center": 0}  # z-scored node profiles
         zscore_toggle = bool(
             getattr(self.ui_component, 'zscore_across_markers_checkbox', None)
             and self.ui_component.zscore_across_markers_checkbox.value
@@ -1852,7 +1959,7 @@ class DisplayLayer:
     @update_status_bar
     def generate_heatmap(self, figsize_override=None):
         _logger.debug("[heatmap] generate_heatmap: entry")
-        markers = list(self.ui_component.channel_selector.value)
+        markers = self._heatmap_markers()
         if not markers:
             _logger.debug("[heatmap] generate_heatmap: early return — no markers selected")
             return
@@ -1870,7 +1977,12 @@ class DisplayLayer:
             return
         meta_cluster_labels = cut_tree(self.dendrogram, height=cutoff).flatten()
 
-        cluster = [self.ui_component.high_level_cluster_dropdown.value]
+        if getattr(self, "pixel_source", None) is not None:
+            from ueler.viewer.plugin._heatmap_pixel_source import NODE_AXIS_LABEL
+
+            cluster = [NODE_AXIS_LABEL]
+        else:
+            cluster = [self.ui_component.high_level_cluster_dropdown.value]
         subset_on = self.ui_component.subset_on_dropdown.value
 
         base_index = self.orientation_state.get("cluster_index")
@@ -2006,14 +2118,10 @@ class DisplayLayer:
 
         ax_heatmap = g.ax_heatmap
         divider = make_axes_locatable(ax_heatmap)
-        ax_hist = _append_hist_axis(self.adapter, divider, ax_heatmap)
+        ax_hist = _append_hist_axis(self.adapter, divider, ax_heatmap, cluster_leaves)
 
-        df = self.main_viewer.cell_table
-        subset = list(self.ui_component.subset_selector.value)
-        if subset:
-            in_subset = df[subset_on].isin(subset)
-            df = df[in_subset]
-        hist_series = df[cluster[0]].value_counts(sort=False).reindex(cluster_leaves).fillna(0)
+        hist_series = self._row_counts(cluster_leaves, cluster[0], subset_on)
+        count_label = "Pixels" if getattr(self, "pixel_source", None) is not None else "Cell count"
 
         _render_histogram(
             self.adapter,
@@ -2023,6 +2131,7 @@ class DisplayLayer:
             cluster_leaves,
             marker_leaves,
             cluster[0],
+            count_label,
         )
 
         plt.tight_layout()

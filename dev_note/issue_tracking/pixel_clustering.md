@@ -1,6 +1,6 @@
 # Pixel clustering: annotate pixels without a segmentation
 
-**Status:** phase 1 built (2026-12-08): the method in `ueler/pixel_clustering.py`. Phase 2 built (2026-12-08 and 2026-12-11): pixel annotations added while the viewer runs, from the notebook or the panel, the section always shown, and the **Pixel clustering** panel, which runs in the background. Phase 2c built (2026-12-11): per-channel smoothing and nuclear exclusion computed while reading. Open: the classes moved into the Heatmap plugin (phase 2b, planned) and Pixie's class names (phase 3). To ship as 0.6.2-beta2.
+**Status:** phase 1 built (2026-12-08): the method in `ueler/pixel_clustering.py`. Phase 2 built (2026-12-08 and 2026-12-11): pixel annotations added while the viewer runs, from the notebook or the panel, the section always shown, and the **Pixel clustering** panel, which runs in the background. Phase 2c built (2026-12-11): per-channel smoothing and nuclear exclusion computed while reading. Phase 2b built (2026-12-11): the classes are grouped, named and coloured in the Heatmap plugin. Open: Pixie's class names (phase 3). To ship as 0.6.2-beta2.
 
 ## Problem
 
@@ -117,7 +117,7 @@ The cell heatmap plugin is built around cell-table rows and is not reused; the p
 3. ~~Tests: the second folder is loaded and shown; a name clash is refused; class names reach the legend.~~ Built with item 1.
 4. ~~Docs: a new page `docs/tutorials/pixel-clustering.md`, a line in `clustering-annotation.md` and the user-interface page, FAQ entry for `pyFlowSOM`.~~ Built with item 1, for the notebook; the panel's part with item 2.
 
-### Phase 2b: name and group the classes in the heatmap plugin (plan, 2026-12-11)
+### Phase 2b: name and group the classes in the heatmap plugin (plan, 2026-12-11; built, see the record below)
 
 **Problem.** The panel built in phase 2 draws its own class heatmap and offers **Regroup** and a name field per class. That duplicates, in a weaker form, what the **Heatmap** plugin already does for cells: one row per cluster, z-scored profiles, a dendrogram with a cut the user drags, moving a row to another meta-cluster by hand (`meta_cluster_revised`), naming and colouring meta-clusters, and saving the result. The pixel step after the SOM is the same operation with SOM nodes as the rows and pixel classes as the meta-clusters. One tool for both is less code, and users learn it once.
 
@@ -409,3 +409,43 @@ python -m unittest discover -s tests -t .
   - channel `0` smoothed (σ 3), channel `1` with nuclei excluded and nuclei from channel `2` (Otsu 0.356): 3 FOVs in 2.3 s, labels recorded, the bar reaching 13 of 13;
   - nuclei from the store's `labels` mask, read by `open_masks` from the SpatialData store.
 
+## **Update Summary: phase 2b, the classes grouped, named and coloured in the Heatmap plugin (commit pending)**
+
+The panel's own class heatmap, **Regroup** and name fields duplicated the Heatmap plugin in a weaker form. The maintainer asked for the heatmap to take a pixel clustering result as its rows, with switching that asks before discarding edits, checkpoints that skip pixel results, and row clicks that behave as for cells.
+
+---
+
+### **Actions Taken**
+- **A pixel source behind the heatmap** (`ueler/viewer/plugin/_heatmap_pixel_source.py`, a module of its own because `heatmap_layers.py` is already large):
+  - `PixelProfileSource` reads `model.json` only. `frame()` gives the used nodes' mean profiles, z-scored per channel and capped exactly as `metacluster` does; `cut_for(Z, k)` gives a height between the merges that leave *k* groups, so the first cut is the saved partition (a test checks this against `metacluster`); `save()` numbers classes by pixel total, keeps only names the user changed (not "Meta-cluster N"), and calls `set_lut`, which rewrites the class images.
+  - `PixelSourceLayer`, a mixin placed first in `HeatmapDisplay`'s bases. The layers ask it through hooks instead of branching on every cell-table use: `prepare_heatmap_data`, `generate_dendrogram` (start cut), `_heatmap_markers`, `_row_counts`, and the save, link and trace entry points. Cell-only widgets are hidden while it is shown, and the save button reads **Save to pixel result**.
+  - Reopening restores the saved state: when the saved classes are a cut of the tree each class maps to its meta-cluster; otherwise (a node moved or left without a class by hand) they become `meta_cluster_revised`. Names come from the result and colours from the viewer's palette for that annotation.
+- **Colours shared with the viewer (found on real data):** a new pixel annotation starts with every class in the viewer's default grey, and adopting that palette turned the heatmap grey too. Grey entries are now ignored when adopting, and filled with the heatmap's colour instead, so the image and the heatmap show the same colours from the first open.
+- **Switching source:** a **Source:** dropdown and an **Open** button in the **Setup** tab, instead of switching on a dropdown change as the plan implied. The confirmation dialog has a confirm callback but no cancel callback, so a dropdown that had already changed could not be put back when the user declines. `_unsaved` is set by assignments, renames, adding or removing meta-clusters and dendrogram clicks.
+- **Viewer links:** `ImageMaskViewer.set_pixel_highlight(fov, mask)` stores a boolean mask that `render_image` draws as a yellow fill (`MaskRenderSettings`, single-FOV view), and `resolve_last_clicked_pixel()` turns the last image click (`ImageDisplay.last_click_viewport`, recorded in `on_mouse_click`) into a FOV and full-resolution pixel, through `resolve_map_pixel_to_fov` in map mode. A row click with **Main viewer** ticked highlights that node's pixels; **Cluster** in the **Trace** tab selects the node under the last click. As for cells, only a single clicked row links to the image; the colour bar selects rows for assignment.
+- **Without a cell table** the heatmap is loaded too (allow-list in `display_ui`) and offers only pixel results.
+- **Checkpoints:** `CellAnnotationPlugin.save_checkpoint` refuses with a status note while a pixel result is shown, rather than disabling the button, which would need the annotation plugin to observe the heatmap's source.
+- **Panel slimmed:** the class heatmap, **Regroup**, name fields and `_profile_png` are gone. The **Results** part keeps **Result:**, adds a summary and **Open in heatmap**, and a finished run opens in the heatmap when it is loaded. The notebook API (`regroup`, `set_class_names`, `set_lut`) is unchanged.
+- **Count bars under the heatmap** (asked for after seeing the pixel heatmap, applies to cells too): the bar axis shares x with the heatmap, so its tick labels are hidden with `tick_params` (removing its ticks would clear the heatmap's); its y axis is inverted so bars start at the cluster names; the cluster axis title moved under the bars. With 100 nodes the 45° labels overlapped each other and the bars: `_cluster_tick_style` now estimates the label width (0.65 em per character), keeps 45° when labels fit, otherwise sets them upright at no more than the column width and labels every *step*-th column below 5 pt; `_append_hist_axis` pads the bar axis by the labels' estimated height. An estimate, not a measured layout, because the bar axis is placed before the figure is drawn.
+- **Departures from the plan:** no **Cap** input; the cap is the one the result was made with, so the first cut always matches the saved classes.
+
+---
+
+### **Files Changed**
+- `ueler/viewer/plugin/_heatmap_pixel_source.py` — new: `PixelProfileSource`, `PixelSourceLayer`.
+- `ueler/viewer/plugin/heatmap.py` — the mixin, the **Source:** controls. `ueler/viewer/plugin/heatmap_layers.py` — the hooks, pixel branches, `_mark_unsaved`.
+- `ueler/viewer/main_viewer.py` — `set_pixel_highlight`, `resolve_last_clicked_pixel`, the highlight in `render_image`. `ueler/viewer/image_display.py` — `last_click_viewport`.
+- `ueler/viewer/ui_components.py` — heatmap allowed without a cell table. `ueler/viewer/plugin/cell_annotation.py` — the checkpoint guard.
+- `ueler/viewer/plugin/pixel_clustering.py` — **Results** with **Open in heatmap**; the class editor removed.
+- `tests/test_heatmap_pixel_source.py` — new, 14 tests. `tests/test_pixel_clustering_panel.py` — the class-editor test replaced by two heatmap hand-over tests.
+- `docs/tutorials/pixel-clustering.md`, `docs/tutorials/clustering-annotation.md`, `docs/develop-notes/heatmap.md`, `README.md`, `doc/log.md`.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_heatmap_pixel_source tests.test_pixel_clustering_panel
+python -m unittest discover -s tests -t .
+```
+- ✅ Full suite: 1814 tests OK on Python 3.12, OK with 34 skipped on 3.10.
+- ✅ The public MIBI-TOF sample in a real viewer without a cell table: a run (1.1 s) opened in the heatmap (100 SOM nodes, 5 classes, a real clustermap); a row click highlighted its 3,512 pixels; tracing a clicked pixel selected its node; a name and colour saved, reached the viewer's palette and came back on reopening; classes not recoloured took the heatmap's colours instead of grey.

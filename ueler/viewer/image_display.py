@@ -587,6 +587,9 @@ class ImageDisplay:
             _logger.debug("Mouse click outside data area")
             return
 
+        # Kept for the Heatmap plugin's pixel trace (main_viewer.resolve_last_clicked_pixel).
+        self.last_click_viewport = (x, y)
+
         is_left = event.button in {MouseButton.LEFT, 1}
         if is_left and self._ctrl_held(event):
             # Click or lasso: decided on release, by how far the mouse moved.

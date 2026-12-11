@@ -79,6 +79,10 @@ the plots, in both directions:
   currently selected cell, which is the fast way to answer "what population is this cell in?" without
   leaving a link switched on.
 
+### Pixel clustering results
+
+**Source:** in the **Setup** tab, with **Open**, switches the heatmap from the cell table to a saved [pixel clustering](pixel-clustering.md#group-name-and-colour-the-classes) result. Its rows are then SOM nodes and its meta-clusters the pixel classes; **Save to pixel result** writes them back. The heatmap opens with or without a cell table.
+
 ---
 
 ## Cell Annotation: checkpoints

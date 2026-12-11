@@ -38,8 +38,17 @@ Key features:
   constructed as `HeatmapModeAdapter(mode="wide")` and never switched.
 - Remembers a user-resized figure size across a tree re-cut.
 
-The plugin class composes four bases — `DataLayer`, `InteractionLayer`, `DisplayLayer`, `PluginBase` —
-which is why the implementation is spread across `heatmap.py` and `heatmap_layers.py`.
+The plugin class composes five bases — `PixelSourceLayer`, `DataLayer`, `InteractionLayer`, `DisplayLayer`, `PluginBase` — which is why the implementation is spread across `heatmap.py`, `heatmap_layers.py` and `_heatmap_pixel_source.py`.
+
+### Pixel clustering source
+
+`PixelSourceLayer` (`ueler/viewer/plugin/_heatmap_pixel_source.py`) lets the heatmap show a saved pixel clustering result instead of the cell table. `self.pixel_source` is `None` for the cell table, else a `PixelProfileSource`. The data and display layers ask it through a few hooks rather than branching everywhere: `prepare_heatmap_data` takes `pixel_source.frame()` (node means z-scored per channel and capped, as `metacluster` computes them, index named `SOM node`); `generate_dendrogram` starts at `pixel_source.cut_for(Z, n_classes)`, a height between the merges that leave *k* groups, so the first cut reproduces the saved classes; `_heatmap_markers` and `_row_counts` supply the columns and the pixel count per node. `save_to_cell_table`, `update_linked` and `trace_cluster` hand over to `save_pixel_result`, `highlight_pixels` and `trace_pixel`.
+
+- **Switching** goes through `select_source`; with `_unsaved` set (any assignment, rename, add/remove, dendrogram click) it asks through `PluginBase.confirm` and switches only from the dialog's confirm callback, because the dialog has no cancel callback to restore a dropdown. That is why switching is a **Source:** dropdown plus an **Open** button, not a dropdown observer.
+- **Restoring** (`_adopt_saved_classes`): when the saved classes are a cut of the tree, each class maps to its meta-cluster; otherwise (a node moved or unassigned by hand) they become `meta_cluster_revised`. Names come from the result, colours from `viewer.annotation_palettes[name]`; classes still in the viewer's default grey take the heatmap's colour instead, so the image and the heatmap agree.
+- **Saving** (`PixelProfileSource.save`) renumbers classes by pixel total, largest first, keeps only names the user changed, and calls `result.set_lut`, which rewrites the class images; the viewer then reloads the annotation.
+- **Linking** uses two viewer hooks: `set_pixel_highlight(fov, mask)` draws a yellow fill (a `MaskRenderSettings` appended in `render_image`, single-FOV view only), and `resolve_last_clicked_pixel()` returns the FOV and full-resolution pixel of the last image click (`ImageDisplay.last_click_viewport`).
+- Without a cell table, `display_ui` loads the heatmap too (allow-list in `ui_components.py`); the cell-only widgets are hidden while a pixel source is shown.
 
 ---
 

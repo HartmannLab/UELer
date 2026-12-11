@@ -397,7 +397,7 @@ def display_ui(viewer):
     else:
         # Plugins that work on the images alone; pixel clustering is meant
         # precisely for data without a segmentation or cell table.
-        allow_plugins = {"roi_manager_plugin", "export_fovs", "pixel_clustering"}
+        allow_plugins = {"roi_manager_plugin", "export_fovs", "pixel_clustering", "heatmap"}
 
     viewer.dynamically_load_plugins(allow_plugins=allow_plugins)
     if hasattr(viewer, "setup_attr_observers"):

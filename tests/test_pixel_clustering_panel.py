@@ -1,4 +1,4 @@
-"""The pixel clustering panel: inputs, the background run, cancel, regroup and class names.
+"""The pixel clustering panel: inputs, the background run, cancel, and handing a result to the heatmap.
 
 A stand-in SOM and in-memory images keep these fast; one test runs inside an
 asyncio loop to check that the work happens on a worker thread and the widgets
@@ -96,7 +96,7 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(self.viewer.shown, [("pixel_clusters", 3, {})])
         self.assertEqual(self.panel.result_dropdown.value, "pixel_clusters")
         self.assertEqual(self.panel.progress_bar.value, self.panel.progress_bar.max)
-        self.assertEqual(len(self.panel.names_box.children), 3)
+        self.assertIn("3 classes", self.panel.result_summary.value)
         self.assertEqual(sorted(self.panel.result.fovs), ["fovA", "fovB"])
         self.assertFalse(self.panel.run_button.disabled)
 
@@ -191,22 +191,21 @@ class PanelTests(unittest.TestCase):
         self.assertTrue(all(t is not threading.main_thread() for t in self.threads))
         self.assertEqual(finished_on, [threading.main_thread()])
 
-    def test_regroup_and_class_names(self):
-        self.panel.all_fovs.value = True
+    def test_a_finished_run_opens_in_the_heatmap(self):
+        opened = []
+        self.viewer.SidePlots = SimpleNamespace(heatmap_output=SimpleNamespace(open_pixel_result=opened.append))
         self.panel.run()
-        self.panel._name_inputs[1].value = "left"
-        self.panel._name_inputs[2].value = " "
-        self.panel.apply_names()
-        self.assertEqual(pc.PixelClusterResult.load(self.root(), "pixel_clusters").class_names, {1: "left"})
-        self.assertEqual(self.viewer.shown[-1][2], {1: "left"})
+        self.assertEqual(opened, ["pixel_clusters"])
+        self.assertIn("opened in the heatmap", self.panel.status.value)
+        self.assertTrue(self.panel.open_in_heatmap())
+        self.assertEqual(opened, ["pixel_clusters", "pixel_clusters"])
 
-        self.panel.regroup_classes.value = 2
-        self.panel.regroup()
-        self.assertIn("Regrouped into 2", self.panel.status.value)
-        self.assertEqual(len(self.panel.names_box.children), 2)
-        loaded = pc.PixelClusterResult.load(self.root(), "pixel_clusters")
-        self.assertEqual((loaded.n_classes, loaded.class_names), (2, {}))
-        self.assertEqual(self.viewer.shown[-1], ("pixel_clusters", 2, {}))
+    def test_without_the_heatmap_the_result_is_still_kept(self):
+        self.panel.run()
+        self.assertIn("Done", self.panel.status.value)
+        self.assertFalse(self.panel.open_in_heatmap())
+        self.assertIn("Heatmap plugin is not loaded", self.panel.status.value)
+        self.assertEqual(pc.list_results(self.root()), ["pixel_clusters"])
 
     def test_channel_options_become_recipes(self):
         self.panel.all_fovs.value = True
@@ -260,7 +259,7 @@ class PanelTests(unittest.TestCase):
         panel = PixelClusteringPlugin(self.viewer, 6, 3)
         self.assertEqual(panel.result_dropdown.value, "pixel_clusters")
         self.assertEqual(panel.result.n_classes, 3)
-        self.assertEqual(len(panel.names_box.children), 3)
+        self.assertFalse(panel.open_heatmap_button.disabled)
 
 
 class NoDatasetTests(unittest.TestCase):

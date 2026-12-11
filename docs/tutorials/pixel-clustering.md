@@ -60,12 +60,19 @@ Open **Pixel clustering** in the right-hand plugin panel. It is there with or wi
 
 The run happens in the background, so the notebook and the viewer stay usable. A bar and a status line follow its stages: finding nuclei (only when a nuclear channel is used), measuring channel ranges, drawing training pixels, training the map, and assigning pixels. **Cancel** stops it after the FOV it is on. A cancelled or failed run keeps nothing, and an earlier result of the same name stays as it was.
 
-When the run ends, the result is shown as a pixel annotation, and the **Classes** part of the panel shows:
+When the run ends, the result is shown as a pixel annotation and opened in the **Heatmap** plugin (see [Group, name and colour the classes](#group-name-and-colour-the-classes)). The **Results** part of the panel lists every result saved for this dataset under **Result:**, with a short summary; **Open in heatmap** opens the chosen one.
 
-- **Result:**, every result saved for this dataset; picking one opens it;
-- a heatmap of each class's mean marker profile, each channel scaled to its highest class;
-- one name field per class, with its share of the clustered pixels. **Apply names** saves the names and shows them in the legend;
-- **Regroup**, which groups the map into another number of classes. It rewrites the class images without clustering again, and resets the names.
+### Group, name and colour the classes
+
+The **Heatmap** plugin edits a pixel clustering result the way it edits cell clusters (see [Clustering & Annotation](clustering-annotation.md#heatmap-meta-clusters-and-colors)), with one difference: its rows are the result's SOM nodes, not cell clusters. Each row is a node's mean marker profile, z-scored per channel across the nodes and capped at ±3, exactly the profiles the classes were made from. The meta-clusters are the classes.
+
+- **Open a result.** Choose it under **Source:** in the heatmap's **Setup** tab and click **Open**, or use **Open in heatmap** in the panel. The tree starts cut at the result's number of classes, so the meta-clusters are the saved classes; names and colours saved earlier come back too. Without a cell table, **Source:** offers only pixel results; with one, it also offers **Cell table**.
+- **Group, name and colour.** Move the cut, assign branches, rename and recolour meta-clusters as for cells. Nodes set to **Unassigned** give pixels with no class.
+- **Save.** **Save to pixel result** in the **Save** tab writes the classes back to the result: it rewrites the class images (classes numbered by size, class 1 the largest), saves the names you gave and sets the pixel annotation's colours. Meta-clusters still called "Meta-cluster N" keep only their number. Nothing is clustered again.
+- **Link to the image.** Clicking a row with **Main viewer** ticked highlights, in yellow, the pixels of that node in the FOV on screen. **Cluster** in the **Trace** tab selects the node of the pixel you last clicked in the image.
+- **Switching source** with unsaved changes asks first, because the changes would be discarded.
+
+Cell Annotation checkpoints are not written while the heatmap shows a pixel result: the result keeps its classes, names and colours in its own folder.
 
 Names and colours can also be set with **Edit palette…** in the **Pixel annotations** section.
 
@@ -85,7 +92,7 @@ result = cluster_viewer_pixels(
 
 When it finishes, the result is shown as the pixel annotation `tissue`. Choose channels that tell the structures apart; channels that are mostly noise blur the classes.
 
-#### Name and regroup the classes
+#### Name and regroup the classes in code
 
 ```python
 means, counts = result.profiles()        # mean marker profile and pixel count of each class
