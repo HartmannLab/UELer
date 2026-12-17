@@ -479,4 +479,4 @@ Checked in the notebook, the heatmap did not rescale to the footer. The record a
 python -m unittest discover -s tests -t .
 ```
 - ✅ 1822 tests OK on Python 3.10 (34 skipped) and 3.12
-
+- ✅ Checked in the notebook: the heatmap fills the footer and follows width changes.

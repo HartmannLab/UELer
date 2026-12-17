@@ -1,4 +1,4 @@
-### v0.6.2-beta1
+### v0.6.2-beta2
 **Masks and annotations saved with an extra size-1 axis load again**
 
 - **The bug** (`ueler/data_loader.py`): `dask_image.imread` puts a page axis in front of every TIFF, so a label image saved as `(H, W, 1)` reads as `(1, H, W, 1)` and a one-plane stack `(1, H, W)` reads as `(1, 1, H, W)`. The loaders only handled 3-D shapes, so these 4-D arrays went on unchanged, and `rechunk` to 2-D chunks raised `ValueError`, failing the mask loading for that FOV. The 3-D `(H, W, 1)` branch of the mask loader also kept only the last row (`mask_image[-1, :, -1]`), though `dask_image` never produces that shape.
@@ -152,6 +152,7 @@
 
   The pipeline tests use a stand-in SOM, so they run without pyFlowSOM; only the last three are skipped without it. Full suite: 1757 tests OK on Python 3.12, and OK with 34 skipped on 3.10.
 
+### v0.6.2-beta1
 **SpatialData export: table write-back and whole-dataset export**
 
 - **Results stayed inside UELer.** A store opened with `run_viewer_spatialdata` could be looked at and annotated, but the clusters, annotations and cell sets could not go back into it, and a dataset in the folder layout or as OME-TIFF could not be handed to scverse tools as SpatialData. Plan: `dev_note/issue_tracking/spatialdata_backend.md` (phase 2).

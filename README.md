@@ -155,7 +155,7 @@ The GUI can be split into four main regions (wide plugins toggle the optional fo
 For more details, see the [user guide](https://hartmannlab.github.io/UELer/latest/tutorials/user-interface).
 
 ## New Update  
-### **UELer v0.6.2-beta1 Summary**
+### **UELer v0.6.2-beta2 Summary**
 
 - **SpatialData and OME-Zarr stores open directly.** `ueler.run_viewer_spatialdata(...)` takes a SpatialData object, a `.zarr` store (path, URL or `.zip`) or a plain OME-Zarr image: image elements become FOVs, labels become masks and the table becomes the cell table. It needs the optional `spatialdata` extra on Python 3.12; see [SpatialData and OME-Zarr](https://hartmannlab.github.io/UELer/latest/tutorials/spatialdata).
 
