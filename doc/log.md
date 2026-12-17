@@ -1,4 +1,10 @@
 ### v0.6.2-beta2
+**Pixie's class names come with its pixel masks**
+
+- **Adding Pixie's `pixel_masks/` folder now names the classes** (`ueler/class_names.py`, new). Pixie's mask values are `cluster_id` (1..N over the sorted meta clusters), which its mask step adds to `pixel_meta_cluster_mapping.csv` one folder up; UELer reads that file and takes the names from `pixel_meta_cluster_rename` (else `pixel_meta_cluster`). It works for a folder added from the panel or the notebook and for one given as `annotations_folder`; names already set, such as a loaded palette's, are kept. `cell_masks/` with `cell_meta_cluster_mapping.csv` is read the same way. A mapping saved before the masks (no `cluster_id`) is refused, since its numbers are not the mask values.
+- **`add_pixel_annotations(..., class_names=)` takes a CSV path** as well as a dict: number in the first column, name in the second.
+- Tests: `tests/test_pixie_class_names.py` (10). Plan and record: `dev_note/issue_tracking/pixel_clustering.md`, phase 3.
+
 **Masks and annotations saved with an extra size-1 axis load again**
 
 - **The bug** (`ueler/data_loader.py`): `dask_image.imread` puts a page axis in front of every TIFF, so a label image saved as `(H, W, 1)` reads as `(1, H, W, 1)` and a one-plane stack `(1, H, W)` reads as `(1, 1, H, W)`. The loaders only handled 3-D shapes, so these 4-D arrays went on unchanged, and `rechunk` to 2-D chunks raised `ValueError`, failing the mask loading for that FOV. The 3-D `(H, W, 1)` branch of the mask loader also kept only the last row (`mask_image[-1, :, -1]`), though `dask_image` never produces that shape.

@@ -2899,7 +2899,9 @@ class ImageMaskViewer:
                 palette = apply_color_defaults(merged_ids, existing_palette)
                 self.annotation_palettes[annotation_name] = dict(palette)
 
-                existing_labels = self.annotation_class_labels.get(annotation_name, {})
+                existing_labels = self.annotation_class_labels.get(annotation_name)
+                if existing_labels is None:
+                    existing_labels = dict(self._class_names_from_files().get(annotation_name, {}))
                 for class_id in merged_ids:
                     key = str(class_id)
                     if key not in existing_labels:
@@ -4624,8 +4626,11 @@ class ImageMaskViewer:
         (first) new layer is selected and drawn. Returns the names of the annotation
         layers the source holds.
         """
+        from ..class_names import find_class_names_file, read_class_names
         from ..pixel_clustering import PixelClusterResult
 
+        if isinstance(class_names, (str, os.PathLike)):
+            class_names = read_class_names(class_names)
         labels = {int(k): str(v) for k, v in (class_names or {}).items()}
         replace_labels = False
         if isinstance(source, PixelClusterResult):
@@ -4661,6 +4666,12 @@ class ImageMaskViewer:
                 if name not in names:
                     raise ValueError(f"'{folder}' has no annotation named '{name}'; it has {', '.join(names)}")
                 names = [name] + [n for n in names if n != name]
+            if not labels:
+                # Pixie's pixel_masks/ (or cell_masks/): its mapping CSV names the classes.
+                mapping = find_class_names_file(folder)
+                if mapping is not None:
+                    labels = read_class_names(mapping)
+                    replace_labels = True
 
         if replace_labels:
             self.annotation_class_labels[names[0]] = {}
@@ -4696,6 +4707,33 @@ class ImageMaskViewer:
         folder = os.path.abspath(str(folder))
         if folder not in self._annotation_folders():
             self._extra_annotation_folders.append(folder)
+        self._file_class_names = None
+
+    def _class_names_from_files(self) -> Dict[str, Dict[str, str]]:
+        """``{annotation: {class: name}}`` from Pixie mapping CSVs beside the annotation folders.
+
+        Read once per set of folders; a file that cannot be read is skipped with
+        a log line, and the layer keeps its class numbers as names.
+        """
+        cached = getattr(self, "_file_class_names", None)
+        if cached is not None:
+            return cached
+        from ..class_names import find_class_names_file, read_class_names
+
+        found: Dict[str, Dict[str, str]] = {}
+        for folder in self._annotation_folders():
+            mapping = find_class_names_file(folder)
+            if mapping is None:
+                continue
+            try:
+                names = {str(k): v for k, v in read_class_names(mapping).items()}
+            except (OSError, ValueError) as err:
+                logger.warning("Class names in %s were not read: %s", mapping, err)
+                continue
+            for annotation in self._annotation_names_in(folder):
+                found.setdefault(annotation, names)
+        self._file_class_names = found
+        return found
 
     def _annotation_names_in(self, folder) -> List[str]:
         """Annotation names in *folder*, from files named after this dataset's FOVs."""

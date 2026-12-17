@@ -1,6 +1,6 @@
 # Pixel clustering: annotate pixels without a segmentation
 
-**Status:** phase 1 built (2026-12-08): the method in `ueler/pixel_clustering.py`. Phase 2 built (2026-12-08 and 2026-12-11): pixel annotations added while the viewer runs, from the notebook or the panel, the section always shown, and the **Pixel clustering** panel, which runs in the background. Phase 2c built (2026-12-11): per-channel smoothing and nuclear exclusion computed while reading. Phase 2b built (2026-12-11): the classes are grouped, named and coloured in the Heatmap plugin. Open: Pixie's class names (phase 3). To ship as 0.6.2-beta2.
+**Status:** phase 1 built (2026-12-08): the method in `ueler/pixel_clustering.py`. Phase 2 built (2026-12-08 and 2026-12-11): pixel annotations added while the viewer runs, from the notebook or the panel, the section always shown, and the **Pixel clustering** panel, which runs in the background. Phase 2c built (2026-12-11): per-channel smoothing and nuclear exclusion computed while reading. Phase 2b built (2026-12-11): the classes are grouped, named and coloured in the Heatmap plugin. Phase 3 built (2026-12-17): Pixie's class names read with its `pixel_masks/` folder. Phases 1 to 2b shipped in 0.6.2-beta2; the items under **Later** stay open.
 
 ## Problem
 
@@ -480,3 +480,37 @@ python -m unittest discover -s tests -t .
 ```
 - ✅ 1822 tests OK on Python 3.10 (34 skipped) and 3.12
 - ✅ Checked in the notebook: the heatmap fills the footer and follows width changes.
+
+---
+
+## **Update Summary: phase 3, Pixie's class names (commit pending)**
+
+A Pixie run's `pixel_masks/` folder could already be added as a pixel annotation, but its classes showed as numbers. Phase 3 reads their names.
+
+---
+
+### **Actions Taken**
+- **Confirmed Pixie's conventions in the ark-analysis source** (the plan left this open):
+  `data_utils.generate_and_save_pixel_cluster_masks` writes `pixel_masks/<fov>_pixel_mask.tiff` (int16, 0 for background and for pixels Pixie dropped), and each pixel holds `cluster_id`, not the meta-cluster number: the unique `pixel_meta_cluster` values are sorted and numbered 1..N. The same function rewrites `pixel_meta_cluster_mapping.csv` (columns `pixel_som_cluster`, `pixel_meta_cluster`, `pixel_meta_cluster_rename`) with a `cluster_id` column added, one row per SOM cluster. So `cluster_id` → `pixel_meta_cluster_rename` is the mapping, and the plan's guess was right. The metacluster GUI's colours are passed in memory to `save_colored_masks` in the template notebook and not written to a file, so no colours are read. Cell clustering follows the same pattern (`cell_masks/`, `cell_meta_cluster_mapping.csv` with `cluster_id`); the cell file name follows the pixel one and was not checked on a real run.
+- **`ueler/class_names.py`** (new, no heavy imports):
+  `read_class_names(path)` reads a Pixie mapping (any `<kind>_meta_cluster_rename`, else `<kind>_meta_cluster`, keyed by `cluster_id`) or a plain CSV (number, then name; header optional). A Pixie mapping without `cluster_id` is refused with a message: it was saved before the masks, and its meta-cluster numbers are not the mask values, so guessing the 1..N ranking from it was ruled out. `find_class_names_file(folder)` finds `<kind>_meta_cluster_mapping.csv` for a folder named `<kind>_masks`, inside it or one level up.
+- **Viewer:**
+  `add_pixel_annotations` takes `class_names=` as a CSV path too; for a folder with no names passed, the Pixie mapping beside it names the first layer and replaces earlier names. A folder given as `annotations_folder` at startup is named the same way: `_class_names_from_files` reads the mappings of all annotation folders once (reset when a folder is added), and the per-FOV label defaults start from them; labels already set, for example from a loaded palette, are kept. An unreadable mapping is logged and skipped.
+- **Not done:** reading Pixie's colours (not saved by Pixie), and a CSV picker in the panel; the panel's **Add folder** gets the names automatically, and other CSVs go through `class_names=`.
+
+---
+
+### **Files Changed**
+- `ueler/class_names.py` — new: `read_class_names`, `find_class_names_file`.
+- `ueler/viewer/main_viewer.py` — `class_names=` as a path, the Pixie mapping for an added folder, `_class_names_from_files` for startup folders.
+- `tests/test_pixie_class_names.py` — new, 10 tests.
+- `docs/tutorials/pixel-clustering.md` — "Pixie results"; `doc/log.md`, `README.md`.
+
+---
+
+### **Tests**
+```bash
+python -m unittest discover -s tests -t .
+```
+
+- ✅ 1836 tests OK on Python 3.10 (34 skipped) and 3.12

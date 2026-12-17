@@ -167,6 +167,8 @@ For more details, see the [user guide](https://hartmannlab.github.io/UELer/lates
 
 - **Masks saved with an extra size-1 axis load again.** A label image saved as `(H, W, 1)` or as a one-plane stack used to stop that FOV's masks from loading; masks and annotations in either layout now load as ordinary 2-D images.
 
+- **Pixie's pixel masks bring their class names.** Add Pixie's `pixel_masks/` folder and the legend shows the names you gave in Pixie's metacluster step, read from `pixel_meta_cluster_mapping.csv`.
+
 _Earlier changes (v0.6.2-alpha1 and before) are in the [update log](https://github.com/HartmannLab/UELer/blob/main/doc/log.md)._
 
 ## License

@@ -44,6 +44,18 @@ Once added, the layer is selected and shown. The controls are:
 
 A folder passed as `annotations_folder` when the viewer starts, or an `annotations/` folder inside the dataset folder, works the same way. If two sources hold a layer with the same name, the dataset's own folder wins.
 
+`class_names=` also takes the path of a CSV with the class number in the first column and the name in the second.
+
+### Pixie results
+
+Pixie (ark-analysis) writes its pixel classes as `pixie/<prefix>_pixel_output_dir/pixel_masks/<fov>_pixel_mask.tiff`. Add that `pixel_masks` folder, from the panel, the notebook or as `annotations_folder`, and it appears as the layer **pixel_mask**:
+
+```python
+viewer.add_pixel_annotations("pixie/my_run_pixel_output_dir/pixel_masks")
+```
+
+The class names come along: UELer reads `pixel_meta_cluster_mapping.csv` from the folder above, which Pixie's metacluster step wrote and its mask step completed. The names are the ones you gave in Pixie's metacluster GUI (`pixel_meta_cluster_rename`), or the meta-cluster numbers if you gave none. Pixie numbers the classes in the mask 1, 2, 3… in meta-cluster order, so the legend's class numbers can differ from Pixie's meta-cluster numbers; the names always match. Pixie's colours are not saved to a file, so set them with **Edit palette…**. A `cell_masks` folder from Pixie's cell clustering is read the same way, with `cell_meta_cluster_mapping.csv`.
+
 ---
 
 ## Cluster pixels
