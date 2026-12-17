@@ -148,5 +148,77 @@ class TestHeatmapCanvasFillsFooter(unittest.TestCase):
         heatmap._apply_canvas_width(None, None)
 
 
+class _WidthReporter:
+    """Stand-in for the full-screen toggle: reports the viewer width and notifies observers."""
+
+    def __init__(self, host_width=0):
+        import traitlets
+
+        class _Traits(traitlets.HasTraits):
+            mode = traitlets.Unicode("off")
+            viewport = traitlets.List(traitlets.Int())
+            host_width = traitlets.Int(0)
+
+        self.traits = _Traits(host_width=host_width)
+
+
+class TestHeatmapFollowsFooterWidth(unittest.TestCase):
+    """ipympl does not resize a figure to its widget, so the heatmap is sized from
+    Python with the width the viewer reports, as the main image is."""
+
+    def setUp(self):
+        self.fig = plt.figure(figsize=(5.4, 4.0), dpi=100)
+        self.relayouts = []
+        self.toggle = _WidthReporter(host_width=1600).traits
+        heatmap = HeatmapDisplay.__new__(HeatmapDisplay)
+        heatmap.main_viewer = SimpleNamespace(fullscreen_toggle=self.toggle)
+        heatmap.data = SimpleNamespace(g=SimpleNamespace(fig=self.fig))
+        heatmap._heatmap_min_width_in = None
+        heatmap._heatmap_relayout = lambda _event=None: self.relayouts.append(tuple(self.fig.get_size_inches()))
+        self.heatmap = heatmap
+
+    def tearDown(self):
+        plt.close(self.fig)
+
+    def _width(self):
+        return float(self.fig.get_size_inches()[0])
+
+    def test_fit_takes_the_reported_width_and_keeps_the_height(self):
+        self.assertTrue(self.heatmap.fit_heatmap_to_footer())
+        expected = (1600 - heatmap_layers.FOOTER_CHROME_PX) / 100.0
+        self.assertAlmostEqual(self._width(), expected, places=2)
+        self.assertAlmostEqual(float(self.fig.get_size_inches()[1]), 4.0, places=2)
+        self.assertEqual(len(self.relayouts), 1)
+
+    def test_heatmap_follows_later_width_changes(self):
+        self.heatmap._follow_footer_width()
+        self.heatmap._follow_footer_width()  # attached once
+        self.toggle.host_width = 1000
+        self.assertAlmostEqual(self._width(), (1000 - heatmap_layers.FOOTER_CHROME_PX) / 100.0, places=2)
+        self.assertEqual(len(self.relayouts), 1)
+
+    def test_full_screen_uses_the_viewport_width(self):
+        self.toggle.viewport = [2000, 1200]
+        self.toggle.mode = "maximized"
+        self.heatmap.fit_heatmap_to_footer()
+        self.assertAlmostEqual(self._width(), (2000 - heatmap_layers.FOOTER_CHROME_PX) / 100.0, places=2)
+
+    def test_width_never_drops_below_what_the_labels_need(self):
+        self.heatmap._heatmap_min_width_in = 12.0
+        self.toggle.host_width = 800
+        self.heatmap.fit_heatmap_to_footer()
+        self.assertAlmostEqual(self._width(), 12.0, places=2)
+
+    def test_no_fit_without_a_width_report_or_a_wide_heatmap(self):
+        self.toggle.host_width = 0
+        self.assertFalse(self.heatmap.fit_heatmap_to_footer())
+        self.toggle.host_width = 1600
+        self.heatmap._heatmap_relayout = None
+        self.assertFalse(self.heatmap.fit_heatmap_to_footer())
+        self.heatmap.main_viewer = SimpleNamespace()
+        self.assertFalse(self.heatmap.fit_heatmap_to_footer())
+        self.assertAlmostEqual(self._width(), 5.4, places=2)
+
+
 if __name__ == "__main__":
     unittest.main()

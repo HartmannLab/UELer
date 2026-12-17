@@ -37,6 +37,7 @@ Key features:
   footer/side placement toggle and the separate horizontal-layout toggle are both gone. The adapter is
   constructed as `HeatmapModeAdapter(mode="wide")` and never switched.
 - Remembers a user-resized figure size across a tree re-cut.
+- Fills the footer width the same way the main image fills its row: `fit_heatmap_to_footer` sets the figure width from the viewer width that the full-screen toggle measures in the browser (`host_width`, or the viewport while enlarged), less `FOOTER_CHROME_PX`, keeps the height, and lays the figure out again. ipympl does not resize a figure to fit its widget, so a CSS `width: 100%` on the canvas is not enough. A rebuild at a remembered size keeps that size until the footer next changes width.
 
 The plugin class composes five bases — `PixelSourceLayer`, `DataLayer`, `InteractionLayer`, `DisplayLayer`, `PluginBase` — which is why the implementation is spread across `heatmap.py`, `heatmap_layers.py` and `_heatmap_pixel_source.py`.
 
