@@ -3,6 +3,7 @@
 
 - **`make test-ci` and CI failed on Python 3.10 and 3.11** with 34 skipped tests: the SpatialData tests, whose dependency needs Python 3.12, against `--max-skips 0`. `tools/run_test_suite.py` now leaves out of the count a skip whose reason says `(needs Python X.Y+)` when running on an older Python, and lists it separately; on X.Y or newer it counts as before. Every other skip still fails the gate.
 - **CI installs `.[dev,spatialdata]`**, so the 3.12 leg runs the SpatialData tests; the extra installs nothing below 3.12. Nothing in the package changes.
+- **CI installs pyFlowSOM with `--no-deps`**, as the docs tell users to. Since pixel clustering added three tests that need it, every CI leg had skipped them and failed the gate. A fresh 3.12 environment built as CI builds it now runs all 1,839 tests with no skips.
 - Tests: `tests/test_run_test_suite.py` (3).
 
 **Pixie's class names come with its pixel masks**

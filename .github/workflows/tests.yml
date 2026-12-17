@@ -68,6 +68,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev,spatialdata]"
+          # pyFlowSOM is optional (FlowSOM plugin, pixel clustering). It is
+          # installed without its dependencies, as the docs tell users to:
+          # its metadata asks for numpy 1.x, which would downgrade numpy, and
+          # it runs on numpy 2.
+          pip install --no-deps pyFlowSOM
 
       - name: Show the resolved environment
         run: pip list
