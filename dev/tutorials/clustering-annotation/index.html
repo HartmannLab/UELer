@@ -788,6 +788,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../spatialdata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SpatialData and OME-Zarr
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pixel-clustering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pixel Annotations and Clustering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../export/" class="md-nav__link">
         
   
@@ -1096,6 +1152,17 @@
     <span class="md-ellipsis">
       
         Linking the heatmap to the image
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pixel-clustering-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pixel clustering results
       
     </span>
   </a>
@@ -1614,6 +1681,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#pixel-clustering-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pixel clustering results
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1678,8 +1756,10 @@ resulting cluster label into a cell-table column.</p>
 <div class="admonition note">
 <p class="admonition-title">Optional dependency</p>
 <p>FlowSOM needs the <code>pyFlowSOM</code> package. If it isn't installed, the rest of UELer still works — only
-this plugin raises "pyFlowSOM is required to run the FlowSOM plugin" when you click Run.</p>
+this plugin raises "pyFlowSOM is required to run the FlowSOM plugin" when you click Run.
+Install it with <code>pip install --no-deps pyFlowSOM</code>: without <code>--no-deps</code>, pip downgrades numpy to 1.x, because pyFlowSOM's metadata asks for it, which breaks other packages. pyFlowSOM itself runs on numpy 2.</p>
 </div>
+<p>To cluster <strong>pixels</strong> rather than cells, without a segmentation, see <a href="../pixel-clustering/">Pixel Annotations and Pixel Clustering</a>.</p>
 <hr />
 <h2 id="heatmap-meta-clusters-and-colors">Heatmap: meta-clusters and colors<a class="headerlink" href="#heatmap-meta-clusters-and-colors" title="Permanent link">&para;</a></h2>
 <p>The <strong>Heatmap</strong> plugin shows a marker × cluster heatmap of z-scored median expression, with a
@@ -1688,7 +1768,7 @@ dendrogram, and lets you group clusters into <strong>meta-clusters</strong>.</p>
 <p>Choose <strong>Channels:</strong>, the <strong>Class:</strong> column (the cluster column to summarize — e.g. your FlowSOM
 output), and the clustering <strong>Linkage:</strong> and <strong>Metric:</strong>. Toggle <strong>Z-score across markers</strong> to
 normalize per class instead of per marker. Click <strong>Plot</strong>.</p>
-<p>The heatmap is drawn in the wide footer panel below the viewer, always in its horizontal orientation — there is no layout or placement toggle. It remembers a figure size you set by dragging its resize handle, even after re-cutting the tree.</p>
+<p>The heatmap is drawn in the wide footer panel below the viewer, always in its horizontal orientation — there is no layout or placement toggle. Like the main image, it fills the width of the panel and lays itself out again when the panel changes size. It remembers a figure size you set by dragging its resize handle, even after re-cutting the tree. With many clusters (for example the 100 SOM nodes of a pixel clustering result), every column keeps a readable label: the labels stand upright, and if the footer is too narrow for them the heatmap keeps a minimum width and scrolls sideways.</p>
 <h3 id="assign-meta-clusters-assign-tab">Assign meta-clusters (Assign tab)<a class="headerlink" href="#assign-meta-clusters-assign-tab" title="Permanent link">&para;</a></h3>
 <p>Click the dendrogram to set the tree-cut, then assign branches to a <strong>Meta-cluster:</strong> and click
 <strong>Apply</strong>. The cutoff auto-locks after edits; use <strong>Unlock once</strong> to adjust it again.</p>
@@ -1709,6 +1789,8 @@ the plots, in both directions:</p>
   currently selected cell, which is the fast way to answer "what population is this cell in?" without
   leaving a link switched on.</li>
 </ul>
+<h3 id="pixel-clustering-results">Pixel clustering results<a class="headerlink" href="#pixel-clustering-results" title="Permanent link">&para;</a></h3>
+<p><strong>Source:</strong> in the <strong>Setup</strong> tab, with <strong>Open</strong>, switches the heatmap from the cell table to a saved <a href="../pixel-clustering/#group-name-and-colour-the-classes">pixel clustering</a> result. Its rows are then SOM nodes and its meta-clusters the pixel classes; <strong>Save to pixel result</strong> writes them back. The heatmap opens with or without a cell table.</p>
 <hr />
 <h2 id="cell-annotation-checkpoints">Cell Annotation: checkpoints<a class="headerlink" href="#cell-annotation-checkpoints" title="Permanent link">&para;</a></h2>
 <p>The <strong>Cell Annotation</strong> plugin saves and restores your clustering/annotation state as <code>.h5ad</code>
