@@ -165,6 +165,8 @@ For more details, see the [user guide](https://hartmannlab.github.io/UELer/lates
 
 - **Labels the cell table does not list are flagged, not dropped.** When the mask linked to the cell table is shown and some of its labels have no table row (often the background, labelled as a region of its own), a note under the mask controls offers to hide them or keep them.
 
+- **Masks saved with an extra size-1 axis load again.** A label image saved as `(H, W, 1)` or as a one-plane stack used to stop that FOV's masks from loading; masks and annotations in either layout now load as ordinary 2-D images.
+
 _Earlier changes (v0.6.2-alpha1 and before) are in the [update log](https://github.com/HartmannLab/UELer/blob/main/doc/log.md)._
 
 ## License

@@ -1,4 +1,10 @@
 ### v0.6.2-beta1
+**Masks and annotations saved with an extra size-1 axis load again**
+
+- **The bug** (`ueler/data_loader.py`): `dask_image.imread` puts a page axis in front of every TIFF, so a label image saved as `(H, W, 1)` reads as `(1, H, W, 1)` and a one-plane stack `(1, H, W)` reads as `(1, 1, H, W)`. The loaders only handled 3-D shapes, so these 4-D arrays went on unchanged, and `rechunk` to 2-D chunks raised `ValueError`, failing the mask loading for that FOV. The 3-D `(H, W, 1)` branch of the mask loader also kept only the last row (`mask_image[-1, :, -1]`), though `dask_image` never produces that shape.
+- **The fix:** `_squeeze_to_2d` drops size-1 axes at either end until the image is 2-D, and both `load_masks_for_fov` and `load_annotations_for_fov` use it. A genuine multi-plane image keeps its shape and is still reported as unexpected.
+- Tests: `tests/test_mask_file_shapes.py` (4 new), with the shapes `dask_image` returns for each saved layout.
+
 **Heatmap fits the footer width from Python, as the main image does**
 
 - **The heatmap now really fills the footer** (`ueler/viewer/plugin/heatmap_layers.py`): the previous change relied on ipympl stretching the figure to a canvas widget set to `width: 100%`, but ipympl only stretches the box around the figure, so the heatmap stayed at its 5.4 in build width. `fit_heatmap_to_footer` now sets the figure width from the viewer width that the full-screen toggle reports from the browser, the same report `attach_canvas_fit` uses for the main image, and refits the labels and layout. It runs before a fresh heatmap is shown and again whenever the viewer changes width or goes full screen. The height is kept, and the width never drops below what readable cluster labels need (the footer scrolls sideways instead).

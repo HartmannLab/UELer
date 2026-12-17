@@ -317,6 +317,22 @@ def discover_mask_suffixes(masks_folder, fov_names, *, limit=3, budget=MASK_DISC
     return sorted(suffixes)
 
 
+def _squeeze_to_2d(array):
+    """Drop leading and trailing size-1 axes until a single-plane image is 2-D.
+
+    ``dask_image.imread`` puts a page axis in front of every TIFF, so a label
+    image saved as ``(H, W)`` reads as ``(1, H, W)``, one saved as ``(H, W, 1)``
+    reads as ``(1, H, W, 1)``, and a one-plane stack ``(1, H, W)`` reads as
+    ``(1, 1, H, W)``. Only singleton axes at either end are removed, so a
+    genuine multi-plane image keeps its shape and is reported by the caller.
+    """
+    while getattr(array, "ndim", 0) > 2 and array.shape[0] == 1:
+        array = array[0]
+    while getattr(array, "ndim", 0) > 2 and array.shape[-1] == 1:
+        array = array[..., 0]
+    return array
+
+
 def load_masks_for_fov(fov_name, masks_folder, mask_names_set):
     measure = _ensure_measure()
     mask_dict: Dict[str, object] = {}
@@ -337,12 +353,8 @@ def load_masks_for_fov(fov_name, masks_folder, mask_names_set):
             continue
         mask_name = name_without_ext[len(prefix):]
 
-        mask_image = imread(mask_file)
-        if getattr(mask_image, "ndim", 0) == 3 and mask_image.shape[0] == 1:
-            mask_image = mask_image[-1, :, :]
-        elif getattr(mask_image, "ndim", 0) == 3 and mask_image.shape[2] == 1:
-            mask_image = mask_image[-1, :, -1]
-        elif getattr(mask_image, "ndim", 0) != 2:
+        mask_image = _squeeze_to_2d(imread(mask_file))
+        if getattr(mask_image, "ndim", 0) != 2:
             logger.warning(
                 "Mask '%s' in FOV '%s' has unexpected dimensions %s.", mask_name, fov_name, mask_image.shape
             )
@@ -408,13 +420,8 @@ def load_annotations_for_fov(fov_name, annotations_folder, annotation_names_set)
                 annotation_name, fov_name, annotation_file,
             )
             continue
-        array = imread(annotation_file)
-
-        if getattr(array, "ndim", 0) == 3 and array.shape[0] == 1:
-            array = array[0]
-        elif getattr(array, "ndim", 0) == 3 and array.shape[-1] == 1:
-            array = array[..., 0]
-        elif getattr(array, "ndim", 0) != 2:
+        array = _squeeze_to_2d(imread(annotation_file))
+        if getattr(array, "ndim", 0) != 2:
             logger.warning(
                 "Annotation '%s' in FOV '%s' has unexpected dimensions %s.", annotation_name, fov_name, array.shape
             )
