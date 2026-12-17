@@ -449,3 +449,34 @@ python -m unittest discover -s tests -t .
 ```
 - ✅ Full suite: 1814 tests OK on Python 3.12, OK with 34 skipped on 3.10.
 - ✅ The public MIBI-TOF sample in a real viewer without a cell table: a run (1.1 s) opened in the heatmap (100 SOM nodes, 5 classes, a real clustermap); a row click highlighted its 3,512 pixels; tracing a clicked pixel selected its node; a name and colour saved, reached the viewer's palette and came back on reopening; classes not recoloured took the heatmap's colours instead of grey.
+
+---
+
+## **Update Summary: heatmap fitted to the footer width from Python (follow-up)**
+
+Checked in the notebook, the heatmap did not rescale to the footer. The record above assumed ipympl stretches a figure to a canvas widget set to `layout.width='100%'`; it does not. ipympl 0.10 draws the figure at its own pixel size and only the widget box around it stretches, so no `resize_event` ever fired and `_relabel_on_resize` never ran. The stretch simulation (`set_size_inches` then a synthetic `ResizeEvent`) tested the handler, not the assumption.
+
+---
+
+### **Actions Taken**
+- **Sized from Python, as the main image is:**
+  the main canvas already solves this: the full-screen toggle (an anywidget) reports the root's width in CSS pixels through a `ResizeObserver`, and `attach_canvas_fit` calls `fig.set_size_inches(..., forward=True)`. The heatmap now observes the same toggle (`host_width`, and `viewport` while enlarged) through `_follow_footer_width`, attached once per plugin, and `fit_heatmap_to_footer` sets the figure width to that width less `FOOTER_CHROME_PX` (96 px for the footer's padding, the 99 % plot section and a scrollbar; an estimate, deliberately generous so the fitted figure does not itself trigger the sideways scroll), divided by the figure's CSS dpi (`_original_dpi`, as ipympl doubles `dpi` on high-density screens). The height is kept, the width is at least `_heatmap_min_width_in` (readable labels) and 4 in, and the relayout closure from `_relabel_on_resize` (now stored as `_heatmap_relayout`) refits the labels and reruns `tight_layout`.
+- **When it runs:**
+  a fresh render is fitted before it is displayed, so it never shows at 5.4 in; a rebuild after a tree cut keeps the remembered size (the size-remembering behaviour) until the footer next changes width; a vertical heatmap (no relayout closure) and a viewer without the toggle (no anywidget) are left as before.
+- **Not done:** measuring the footer itself. The toggle measures the whole viewer root, and the footer spans that width, so a second width-reporting widget was not worth adding.
+
+---
+
+### **Files Changed**
+- `ueler/viewer/plugin/heatmap_layers.py` — `FOOTER_CHROME_PX`, `_footer_width_px`, `fit_heatmap_to_footer`, `_follow_footer_width`; `_relabel_on_resize` keeps its closure as `_heatmap_relayout`; `_refresh_plot` fits a fresh render.
+- `tests/test_heatmap_footer.py` — 5 tests: the reported width with the height kept, later width changes, the full-screen viewport, the label minimum, and no fit without a report or a wide heatmap.
+- `docs/develop-notes/heatmap.md`, `doc/log.md`.
+
+---
+
+### **Tests**
+```bash
+python -m unittest discover -s tests -t .
+```
+- ✅ 1822 tests OK on Python 3.10 (34 skipped) and 3.12
+

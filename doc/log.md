@@ -1,4 +1,10 @@
 ### v0.6.2-beta1
+**Heatmap fits the footer width from Python, as the main image does**
+
+- **The heatmap now really fills the footer** (`ueler/viewer/plugin/heatmap_layers.py`): the previous change relied on ipympl stretching the figure to a canvas widget set to `width: 100%`, but ipympl only stretches the box around the figure, so the heatmap stayed at its 5.4 in build width. `fit_heatmap_to_footer` now sets the figure width from the viewer width that the full-screen toggle reports from the browser, the same report `attach_canvas_fit` uses for the main image, and refits the labels and layout. It runs before a fresh heatmap is shown and again whenever the viewer changes width or goes full screen. The height is kept, and the width never drops below what readable cluster labels need (the footer scrolls sideways instead).
+- A heatmap rebuilt after a tree cut keeps its remembered size until the footer next changes width.
+- Tests: `tests/test_heatmap_footer.py` (5 new). Record: `dev_note/issue_tracking/pixel_clustering.md`.
+
 **Pixel clustering: classes grouped, named and coloured in the Heatmap plugin**
 
 - **The Heatmap plugin takes a pixel clustering result as its rows** (`ueler/viewer/plugin/_heatmap_pixel_source.py`): **Source:** and **Open** in the **Setup** tab switch from the cell table to a saved result. Rows are the result's SOM nodes, with their mean profiles z-scored and capped as the method does, and the tree starts cut at the result's number of classes, so the meta-clusters are the saved classes. **Save to pixel result** rewrites the class images, the names and the annotation's colours; reopening restores them, including nodes moved by hand.

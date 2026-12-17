@@ -114,6 +114,13 @@ def _append_hist_axis(adapter, divider, ax_heatmap, cluster_leaves=None):
 _CHAR_WIDTH_EM = 0.65
 #: Smallest cluster label size; below it the figure is made wider instead (and scrolls).
 _MIN_LABEL_PT = 6.0
+#: Footer padding, borders, the 99 % plot-section width and a vertical scrollbar,
+#: in CSS pixels, taken off the viewer width before the heatmap is fitted to it.
+FOOTER_CHROME_PX = 96
+#: Never fit the heatmap narrower than this, whatever the reported width.
+_MIN_HEATMAP_WIDTH_IN = 4.0
+#: Never trust a reported width larger than this (a 4K screen is 3840 CSS px).
+_MAX_FOOTER_PX = 4096
 
 
 def _cluster_tick_style(ax_heatmap, cluster_leaves):
@@ -1851,6 +1858,11 @@ class DisplayLayer:
 
         self.plot_output = new_out
         if fig is not None:
+            # A fresh render takes the footer width now, before it is shown; a
+            # rebuild at a remembered size keeps it until the footer changes width.
+            self._follow_footer_width()
+            if restore_size is None:
+                self.fit_heatmap_to_footer()
             canvas = getattr(fig, 'canvas', None)
             self._apply_canvas_width(canvas, restore_size)
             with new_out:
@@ -1867,11 +1879,8 @@ class DisplayLayer:
         build width would then be far too small or overlap.
         """
         canvas = getattr(fig, "canvas", None)
-        connect = getattr(canvas, "mpl_connect", None)
-        if not callable(connect):
-            return
 
-        def on_resize(_event):
+        def relayout(_event=None):
             try:
                 _label_cluster_ticks(ax_heatmap, cluster_leaves)
                 # Lay the figure out again at its new size, as the main canvas does,
@@ -1879,11 +1888,75 @@ class DisplayLayer:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")
                     fig.tight_layout()
-                canvas.draw_idle()
+                draw = getattr(canvas, "draw_idle", None)
+                if callable(draw):
+                    draw()
             except Exception:  # pragma: no cover - a relabel must not break the canvas
                 _logger.debug("[heatmap] relayout on resize failed", exc_info=True)
 
-        connect("resize_event", on_resize)
+        self._heatmap_relayout = relayout
+        connect = getattr(canvas, "mpl_connect", None)
+        if callable(connect):
+            connect("resize_event", relayout)
+
+    def _footer_width_px(self):
+        """Width of the viewer root in CSS pixels, as the full-screen toggle reports it, or 0."""
+        toggle = getattr(getattr(self, "main_viewer", None), "fullscreen_toggle", None)
+        if toggle is None:
+            return 0
+        viewport = list(getattr(toggle, "viewport", None) or [])
+        if getattr(toggle, "mode", "off") != "off" and viewport:
+            width = viewport[0]
+        else:
+            width = getattr(toggle, "host_width", 0)
+        try:
+            return int(width or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    def fit_heatmap_to_footer(self, _change=None):
+        """Resize the heatmap figure to the footer width, as ``attach_canvas_fit`` does for the image.
+
+        ipympl does not resize a figure to fit its widget; a CSS width only
+        stretches the box around it. The main canvas is therefore sized from
+        Python with the width the full-screen toggle measures in the browser,
+        and the heatmap follows the same report. The height is kept, and the
+        width never drops below what the cluster labels need (the footer
+        scrolls sideways instead). Returns whether the figure was resized.
+        """
+        relayout = getattr(self, "_heatmap_relayout", None)
+        g = getattr(getattr(self, "data", None), "g", None)
+        fig = getattr(g, "fig", None) if g is not None else None
+        width_px = self._footer_width_px()
+        if fig is None or relayout is None or width_px <= 0:
+            return False
+        css_dpi = getattr(fig, "_original_dpi", None) or getattr(fig, "dpi", None)
+        if not css_dpi:
+            return False
+        usable_px = min(width_px, _MAX_FOOTER_PX) - FOOTER_CHROME_PX
+        width_in = max(_MIN_HEATMAP_WIDTH_IN, usable_px / float(css_dpi),
+                       getattr(self, "_heatmap_min_width_in", None) or 0.0)
+        current_w, current_h = (float(v) for v in fig.get_size_inches())
+        if abs(width_in - current_w) < 0.02:
+            return False
+        try:
+            fig.set_size_inches(width_in, current_h, forward=True)
+        except Exception:  # pragma: no cover - depends on the backend
+            _logger.debug("[heatmap] could not resize to the footer", exc_info=True)
+            return False
+        relayout()
+        return True
+
+    def _follow_footer_width(self):
+        """Refit the heatmap whenever the viewer reports a new width (attached once)."""
+        if getattr(self, "_footer_width_observed", False):
+            return
+        toggle = getattr(getattr(self, "main_viewer", None), "fullscreen_toggle", None)
+        observe = getattr(toggle, "observe", None)
+        if not callable(observe):
+            return
+        observe(self.fit_heatmap_to_footer, names=["host_width", "viewport", "mode"])
+        self._footer_width_observed = True
 
     def _canvas_min_width(self, canvas):
         """CSS min-width that keeps every cluster label readable, or '' when the footer is wide enough."""
@@ -2188,6 +2261,7 @@ class DisplayLayer:
 
         plt.tight_layout()
         self._heatmap_min_width_in = None
+        self._heatmap_relayout = None
         if horizontal:
             self._heatmap_min_width_in = _min_figure_width_in(ax_heatmap, len(cluster_leaves))
             self._relabel_on_resize(g.fig, ax_heatmap, cluster_leaves)
