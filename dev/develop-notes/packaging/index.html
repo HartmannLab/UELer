@@ -1752,6 +1752,7 @@
   stayed invisible until the release audit. A complete environment skips 0 of the
   1109 tests currently in the suite, so zero is a measurement, not an aspiration.
   <code>make test-ci</code> runs the same gate locally.</li>
+<li><strong>A skip that names a newer Python is not counted on an older one.</strong> A test whose dependency cannot be installed on the running interpreter says so in its skip reason, <code>(needs Python 3.12+)</code>, as the SpatialData tests do. <code>tools/run_test_suite.py</code> lists those skips on 3.10 and 3.11 but leaves them out of <code>--max-skips</code>; on 3.12 they count like any other, and CI installs <code>.[dev,spatialdata]</code> so they run there. Raising <code>--max-skips</code> instead was ruled out, because it would also hide a dependency that silently failed to install.</li>
 <li><strong>CI installs the real dependency stack; the fast stubs are not a substitute for
   one.</strong> A stub-only run collects 671 of 913 tests and errors on 68:
   <code>_ensure_matplotlib_stub()</code> replaces real matplotlib whenever <code>matplotlib.pyplot</code>
