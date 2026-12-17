@@ -1,4 +1,10 @@
 ### v0.6.2-rc1
+**Test gate: skips that need a newer Python are not counted on an older one**
+
+- **`make test-ci` and CI failed on Python 3.10 and 3.11** with 34 skipped tests: the SpatialData tests, whose dependency needs Python 3.12, against `--max-skips 0`. `tools/run_test_suite.py` now leaves out of the count a skip whose reason says `(needs Python X.Y+)` when running on an older Python, and lists it separately; on X.Y or newer it counts as before. Every other skip still fails the gate.
+- **CI installs `.[dev,spatialdata]`**, so the 3.12 leg runs the SpatialData tests; the extra installs nothing below 3.12. Nothing in the package changes.
+- Tests: `tests/test_run_test_suite.py` (3).
+
 **Pixie's class names come with its pixel masks**
 
 - **Adding Pixie's `pixel_masks/` folder now names the classes** (`ueler/class_names.py`, new). Pixie's mask values are `cluster_id` (1..N over the sorted meta clusters), which its mask step adds to `pixel_meta_cluster_mapping.csv` one folder up; UELer reads that file and takes the names from `pixel_meta_cluster_rename` (else `pixel_meta_cluster`). It works for a folder added from the panel or the notebook and for one given as `annotations_folder`; names already set, such as a loaded palette's, are kept. `cell_masks/` with `cell_meta_cluster_mapping.csv` is read the same way. A mapping saved before the masks (no `cluster_id`) is refused, since its numbers are not the mask values.

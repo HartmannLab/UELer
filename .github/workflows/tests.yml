@@ -67,11 +67,13 @@ jobs:
       - name: Install UELer with its full runtime stack
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev,spatialdata]"
 
       - name: Show the resolved environment
         run: pip list
 
+      # The spatialdata extra installs nothing below Python 3.12; its tests
+      # say "needs Python 3.12+" and the gate does not count them there.
       # --max-skips 0 is a measurement, not an aspiration: a complete
       # environment skips nothing. A skip here means a dependency silently
       # failed to install, which is exactly how the 3.11 bokeh gap hid.

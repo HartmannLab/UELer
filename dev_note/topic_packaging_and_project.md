@@ -16,6 +16,7 @@ UELer has been refactored into a package-first layout with `ueler/` as the canon
   bokeh-gated tests, and that is exactly how the Python 3.11 coverage gap stayed
   invisible until the release audit. A complete environment skips 0 of 913, so the
   gate is a measurement rather than an aspiration.
+- **A skip that names a newer Python is not counted on an older one.** A test whose dependency cannot be installed on the running interpreter says so in its skip reason, `(needs Python 3.12+)`, as the SpatialData tests do. `tools/run_test_suite.py` lists those skips on 3.10 and 3.11 but leaves them out of `--max-skips`; on 3.12 they count like any other, and CI installs `.[dev,spatialdata]` so they run there. Raising `--max-skips` instead was ruled out, because it would also hide a dependency that silently failed to install.
 - **CI installs the real dependency stack; the fast stubs are not a CI substitute.**
   Measured, `tests/bootstrap.py` collects only 671 of 913 tests in a minimal
   environment and errors on 68 — `_ensure_matplotlib_stub()` replaces real
