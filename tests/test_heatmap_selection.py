@@ -479,13 +479,27 @@ class HeatmapTickAlignmentTests(unittest.TestCase):
         figure = SimpleNamespace(get_figwidth=lambda: 6.0)
         axis = SimpleNamespace(figure=figure, get_position=lambda: SimpleNamespace(width=0.8))
         few = style_of(axis, ["A", "B", "C"])
-        self.assertEqual((few["rotation"], few["step"]), (45, 1))
+        self.assertEqual(few["rotation"], 45)
         many = style_of(axis, [str(n) for n in range(100)])
         column_pt = 0.8 * 6.0 * 72 / 100
         self.assertEqual(many["rotation"], 90)
-        self.assertLessEqual(many["fontsize"], column_pt * many["step"])
-        self.assertGreater(many["step"], 1)  # 3.5 pt columns: every other label
+        # 3.5 pt columns: the label keeps a readable size, and the figure is to be widened instead.
+        self.assertEqual(many["fontsize"], heatmap_layers_module._MIN_LABEL_PT)
         self.assertGreater(many["height_in"], 0)
+        minimum = heatmap_layers_module._min_figure_width_in(axis, 100)
+        wide = SimpleNamespace(figure=SimpleNamespace(get_figwidth=lambda: minimum),
+                               get_position=lambda: SimpleNamespace(width=0.8))
+        fitted = style_of(wide, [str(n) for n in range(100)])
+        self.assertLessEqual(fitted["fontsize"] * 100 / 0.9, 0.8 * minimum * 72 + 1e-6)
+
+    def test_every_crowded_cluster_column_is_labelled(self):
+        figure = SimpleNamespace(get_figwidth=lambda: 6.0)
+        axis = TickAxisStub()
+        axis.figure = figure
+        axis.get_position = lambda: SimpleNamespace(width=0.8)
+        leaves = [str(n) for n in range(100)]
+        _apply_heatmap_tick_labels(SimpleNamespace(is_wide=lambda: True), axis, leaves, [], "SOM node")
+        self.assertEqual(axis.xticklabels, leaves)
 
     def test_vertical_ticks_keep_existing_ordering(self):
         axis = TickAxisStub()

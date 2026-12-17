@@ -6,7 +6,7 @@
 - **Switching source with unsaved changes asks first.** Cell Annotation checkpoints are not written while a pixel result is shown; the result keeps its own state.
 - **The heatmap loads without a cell table**, offering only pixel results.
 - **Pixel clustering panel:** its class heatmap, **Regroup** and name fields are replaced by **Open in heatmap**, and a finished run opens there. Classes left in the viewer's default grey take the heatmap's colours.
-- **Heatmap count bars** (cells and pixels): the cluster names are no longer repeated under the bars, the bars hang from the top so each starts next to its cluster's name, and the axis title sits under the bars. Crowded cluster labels (such as 100 SOM nodes) stand upright, shrink to the column width and, if still too small, label every other column; the bars are placed below the longest label.
+- **Heatmap count bars** (cells and pixels): the cluster names are no longer repeated under the bars, the bars hang from the top so each starts next to its cluster's name, and the axis title sits under the bars. Crowded cluster labels (such as 100 SOM nodes) stand upright and fit the column width, never below 6 pt, every column keeping its label; they and the whole layout are redone whenever the canvas is resized (including the stretch to the footer width), so the heatmap fills the available width like the main canvas, and when the footer is too narrow for them the heatmap keeps a minimum width and scrolls sideways. The bars are placed below the longest label.
 - Plan and record: `dev_note/issue_tracking/pixel_clustering.md`.
 
 **Pixel clustering: per-channel smoothing and nuclear exclusion, computed while reading**

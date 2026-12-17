@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import html
 import logging
+import math
+import warnings
 import os
 import pickle
 import inspect
@@ -110,26 +112,31 @@ def _append_hist_axis(adapter, divider, ax_heatmap, cluster_leaves=None):
 
 #: Width of a label character relative to the font size (DejaVu Sans digits are 0.64 em).
 _CHAR_WIDTH_EM = 0.65
-_MIN_LABEL_PT = 5.0
+#: Smallest cluster label size; below it the figure is made wider instead (and scrolls).
+_MIN_LABEL_PT = 6.0
 
 
 def _cluster_tick_style(ax_heatmap, cluster_leaves):
     """How to label the heatmap's cluster columns so the labels do not overlap.
 
     Few, short labels keep the 45° slant. When they would collide, they stand
-    upright, shrink to the column width, and, if that is still below a readable
-    size, only every *step*-th column is labelled. ``height_in`` is how far the
-    labels reach below the axis, for placing the count bars under them.
-    """
-    import math
+    upright and shrink to the column width, but not below ``_MIN_LABEL_PT``:
+    every column keeps a readable label (neighbouring columns are only
+    neighbours in the dendrogram, so a skipped or unreadable label cannot be read
+    off the ones beside it), and the canvas is given a minimum width instead
+    (:func:`_min_figure_width_in`). Called again on every canvas resize, since
+    the browser stretches the canvas after the figure is built.
 
+    ``height_in`` is how far the labels can reach below the axis at the largest
+    size they take at any width, for placing the count bars under them once.
+    """
     from matplotlib import rcParams
     from matplotlib.font_manager import FontProperties
 
     count = max(len(cluster_leaves), 1)
     longest = max((len(str(label)) for label in cluster_leaves), default=1)
     base = FontProperties(size="small").get_size_in_points()
-    style = {"rotation": 45, "ha": "right", "fontsize": base, "step": 1}
+    style = {"rotation": 45, "ha": "right", "fontsize": base}
     figure = getattr(ax_heatmap, "figure", None)
     try:
         width_pt = ax_heatmap.get_position().width * figure.get_figwidth() * 72.0
@@ -139,17 +146,9 @@ def _cluster_tick_style(ax_heatmap, cluster_leaves):
         column_pt = width_pt / count
         # A 45° label takes about its font size times √2 across the axis.
         if column_pt < base * 1.4 or longest * _CHAR_WIDTH_EM * base * 0.71 > column_pt * 6:
-            fontsize = min(base, column_pt * 0.9)
-            step = 1
-            if fontsize < _MIN_LABEL_PT:
-                step = math.ceil(_MIN_LABEL_PT / max(column_pt * 0.9, 1e-6))
-                fontsize = min(base, column_pt * step * 0.9)
-            style = {"rotation": 90, "ha": "center", "fontsize": fontsize, "step": step}
-    text_pt = longest * _CHAR_WIDTH_EM * style["fontsize"]
-    if style["rotation"] == 90:
-        height_pt = text_pt
-    else:
-        height_pt = (text_pt + style["fontsize"]) * 0.71
+            style = {"rotation": 90, "ha": "center", "fontsize": max(_MIN_LABEL_PT, min(base, column_pt * 0.9))}
+    text_pt = longest * _CHAR_WIDTH_EM * base
+    height_pt = max(text_pt, (text_pt + base) * 0.71)
     tick_pt = rcParams.get("xtick.major.size", 3.5) + rcParams.get("xtick.major.pad", 3.5)
     style["height_in"] = (height_pt + tick_pt) / 72.0
     return style
@@ -161,14 +160,27 @@ def _tick_centers(count):
     return np.arange(count, dtype=float) + 0.5
 
 
+def _label_cluster_ticks(ax_heatmap, cluster_leaves):
+    """Set the wide heatmap's cluster labels in the style that fits its current width."""
+    style = _cluster_tick_style(ax_heatmap, cluster_leaves)
+    ax_heatmap.set_xticklabels(cluster_leaves, rotation=style["rotation"], ha=style["ha"], fontsize=style["fontsize"])
+
+
+def _min_figure_width_in(ax_heatmap, cluster_count):
+    """Figure width (inches) at which every cluster column fits a ``_MIN_LABEL_PT`` label."""
+    try:
+        fraction = float(ax_heatmap.get_position().width)
+    except Exception:
+        return None
+    if fraction <= 0 or cluster_count <= 0:
+        return None
+    return cluster_count * (_MIN_LABEL_PT / 0.9) / 72.0 / fraction
+
+
 def _apply_heatmap_tick_labels(adapter, ax_heatmap, cluster_leaves, marker_leaves, cluster_label):
     if adapter.is_wide():
-        style = _cluster_tick_style(ax_heatmap, cluster_leaves)
-        step = style["step"]
-        positions = _tick_centers(len(cluster_leaves))
-        ax_heatmap.set_xticks(positions)
-        labels = [label if index % step == 0 else "" for index, label in enumerate(cluster_leaves)]
-        ax_heatmap.set_xticklabels(labels, rotation=style["rotation"], ha=style["ha"], fontsize=style["fontsize"])
+        ax_heatmap.set_xticks(_tick_centers(len(cluster_leaves)))
+        _label_cluster_ticks(ax_heatmap, cluster_leaves)
         if marker_leaves:
             ax_heatmap.set_yticks(_tick_centers(len(marker_leaves)))
             ax_heatmap.set_yticklabels(marker_leaves, fontsize="small")
@@ -1699,7 +1711,8 @@ class DisplayLayer:
         )
         self.plot_section = VBox(
             [self.plot_output],
-            layout=Layout(width='100%', max_width='99%', min_width='0', box_sizing='border-box', flex='1 1 auto'),
+            layout=Layout(width='100%', max_width='99%', min_width='0', box_sizing='border-box', flex='1 1 auto',
+                          overflow_x='auto'),
         )
 
         # Built for reference/parity with the other plugins, but never displayed:
@@ -1822,7 +1835,7 @@ class DisplayLayer:
         Plot / load, which use the adapter's default figure size.
         """
         self.restore_vertical_canvas()
-        new_out = Output(layout=Layout(width='100%'))
+        new_out = Output(layout=Layout(width='100%', overflow_x='auto'))
 
         # Build the figure OUTSIDE the Output context with interactive auto-display off.
         was_interactive = plt.isinteractive()
@@ -1846,6 +1859,43 @@ class DisplayLayer:
         self._swap_plot_output_in_section(new_out)
         self._present_footer_canvas_if_wide(fig)
 
+    def _relabel_on_resize(self, fig, ax_heatmap, cluster_leaves):
+        """Refit the cluster labels and the layout whenever the canvas changes size.
+
+        ipympl stretches a fresh canvas to the footer width after the figure is
+        built, and the user can drag it larger or smaller; labels sized for the
+        build width would then be far too small or overlap.
+        """
+        canvas = getattr(fig, "canvas", None)
+        connect = getattr(canvas, "mpl_connect", None)
+        if not callable(connect):
+            return
+
+        def on_resize(_event):
+            try:
+                _label_cluster_ticks(ax_heatmap, cluster_leaves)
+                # Lay the figure out again at its new size, as the main canvas does,
+                # so the plot fills the region instead of keeping the build-size margins.
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    fig.tight_layout()
+                canvas.draw_idle()
+            except Exception:  # pragma: no cover - a relabel must not break the canvas
+                _logger.debug("[heatmap] relayout on resize failed", exc_info=True)
+
+        connect("resize_event", on_resize)
+
+    def _canvas_min_width(self, canvas):
+        """CSS min-width that keeps every cluster label readable, or '' when the footer is wide enough."""
+        minimum = getattr(self, "_heatmap_min_width_in", None)
+        figure = getattr(canvas, "figure", None)
+        if not minimum or figure is None:
+            return ""
+        try:
+            return f"{int(math.ceil(minimum * float(figure.dpi)))}px"
+        except Exception:
+            return ""
+
     def _apply_canvas_width(self, canvas, restore_size):
         """Size the heatmap canvas to the footer width (#121 reply 2).
 
@@ -1865,6 +1915,8 @@ class DisplayLayer:
             return
         try:
             layout.width = '100%' if restore_size is None else 'auto'
+            # Many clusters: the canvas stays at least this wide and the footer scrolls.
+            layout.min_width = self._canvas_min_width(canvas) if restore_size is None else ''
         except Exception:  # pragma: no cover - defensive guard for stub canvases
             pass
 
@@ -2135,6 +2187,10 @@ class DisplayLayer:
         )
 
         plt.tight_layout()
+        self._heatmap_min_width_in = None
+        if horizontal:
+            self._heatmap_min_width_in = _min_figure_width_in(ax_heatmap, len(cluster_leaves))
+            self._relabel_on_resize(g.fig, ax_heatmap, cluster_leaves)
         # NOTE: do NOT emit the figure here. Building/laying out the clustermap happens
         # while ``_refresh_plot`` has ``plt.ioff()`` active and runs outside any Output
         # display context, so ipympl does not auto-emit the canvas. ``_refresh_plot`` then

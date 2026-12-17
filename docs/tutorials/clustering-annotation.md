@@ -50,7 +50,7 @@ Choose **Channels:**, the **Class:** column (the cluster column to summarize —
 output), and the clustering **Linkage:** and **Metric:**. Toggle **Z-score across markers** to
 normalize per class instead of per marker. Click **Plot**.
 
-The heatmap is drawn in the wide footer panel below the viewer, always in its horizontal orientation — there is no layout or placement toggle. It remembers a figure size you set by dragging its resize handle, even after re-cutting the tree.
+The heatmap is drawn in the wide footer panel below the viewer, always in its horizontal orientation — there is no layout or placement toggle. Like the main image, it fills the width of the panel and lays itself out again when the panel changes size. It remembers a figure size you set by dragging its resize handle, even after re-cutting the tree. With many clusters (for example the 100 SOM nodes of a pixel clustering result), every column keeps a readable label: the labels stand upright, and if the footer is too narrow for them the heatmap keeps a minimum width and scrolls sideways.
 
 ### Assign meta-clusters (Assign tab)
 
