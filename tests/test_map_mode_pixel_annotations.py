@@ -32,6 +32,7 @@ def _map_viewer(base: Path, tiles=("FOV2",), on_screen="FOV1"):
         image_selector=SimpleNamespace(value=on_screen),
         annotation_selector=SimpleNamespace(options=[], value=None),
         annotation_display_checkbox=SimpleNamespace(value=False, disabled=True),
+        annotation_location_note=SimpleNamespace(value="", layout=SimpleNamespace(display="none")),
     )
     viewer._map_mode_active = True
     viewer._active_map_id = "slide"
@@ -93,6 +94,37 @@ class MapModeAnnotationTests(unittest.TestCase):
         self.assertEqual(_offered(viewer), [])
         self.assertTrue(viewer.ui_component.annotation_display_checkbox.disabled)
         self.assertFalse(viewer.annotation_display_enabled)
+
+    def test_a_fov_without_the_layer_says_which_fovs_have_it(self):
+        viewer = _map_viewer(self.base)
+        viewer._map_mode_active = False
+        viewer.add_pixel_annotations({"FOV2": _class_image(1)}, name="clusters")
+
+        note = viewer.ui_component.annotation_location_note
+        self.assertEqual(note.layout.display, "")
+        self.assertIn("for this FOV", note.value)
+        self.assertIn("<b>clusters</b> exists for FOV2", note.value)
+
+        viewer.ui_component.image_selector.value = "FOV2"
+        viewer._load_annotations_into_cache("FOV2")
+        viewer._refresh_annotation_selector()
+        self.assertEqual(note.layout.display, "none")
+        self.assertEqual(note.value, "")
+
+    def test_a_map_without_the_layer_says_which_fovs_have_it(self):
+        viewer = _map_viewer(self.base, tiles=("FOV1_b",))
+        viewer.add_pixel_annotations({"FOV2": _class_image(1), "FOV1": _class_image(2)}, name="clusters")
+
+        note = viewer.ui_component.annotation_location_note
+        self.assertIn("on this map", note.value)
+        self.assertIn("exists for FOV1, FOV2", note.value)
+        self.assertTrue(viewer.ui_component.annotation_display_checkbox.disabled)
+
+    def test_no_note_when_the_dataset_has_no_annotations(self):
+        viewer = _map_viewer(self.base)
+        viewer._map_mode_active = False
+        viewer._refresh_annotation_selector()
+        self.assertEqual(viewer.ui_component.annotation_location_note.layout.display, "none")
 
     def test_tile_names_follow_the_longest_fov_name(self):
         viewer = _map_viewer(self.base, tiles=("FOV1",))

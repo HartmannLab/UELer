@@ -2885,6 +2885,12 @@ class ImageMaskViewer:
 
         option_pairs = [(name, name) for name in available_annotation_names]
 
+        note = getattr(self.ui_component, "annotation_location_note", None)
+        if note is not None:
+            text = "" if available_annotation_names else self._annotation_location_text()
+            note.value = text
+            note.layout.display = "" if text else "none"
+
         if selector is not None:
             selector.options = option_pairs
             if available_annotation_names:
@@ -3937,6 +3943,7 @@ class ImageMaskViewer:
             annotation_widgets = [
                 self.ui_component.annotation_controls_header,
                 self.ui_component.annotation_display_checkbox,
+                getattr(self.ui_component, "annotation_location_note", None),
                 self.ui_component.annotation_selector,
                 self.ui_component.annotation_alpha_slider,
                 self.ui_component.annotation_label_mode,
@@ -3944,6 +3951,7 @@ class ImageMaskViewer:
                 self.ui_component.annotation_palette_tab,
                 self.ui_component.annotation_palette_feedback,
             ]
+            annotation_widgets = [w for w in annotation_widgets if w is not None]
             if add_box is not None:
                 annotation_widgets.append(add_box)
             self.ui_component.annotation_palette_tab.layout.display = ""
@@ -4776,23 +4784,57 @@ class ImageMaskViewer:
         self._file_class_names = found
         return found
 
-    def _annotation_names_in(self, folder, only: Optional[Collection[str]] = None) -> List[str]:
-        """Annotation names in *folder*, from files named after this dataset's FOVs.
-
-        With *only*, just the files of those FOVs count.
-        """
+    def _annotation_files_in(self, folder) -> List[Tuple[str, str]]:
+        """``(fov, annotation)`` of the ``<fov>_<annotation>.tif(f)`` files in *folder*, for this dataset's FOVs."""
         fovs = sorted((str(f) for f in getattr(self, "available_fovs", []) or []), key=len, reverse=True)
-        names: List[str] = []
+        found: List[Tuple[str, str]] = []
         for path in sorted(Path(folder).iterdir()):
             if path.suffix.lower() not in (".tif", ".tiff") or not path.is_file():
                 continue
             # The longest matching FOV name wins, so "A_1_x" is FOV "A_1", not "A".
             fov = next((f for f in fovs if path.stem.startswith(f + "_")), None)
-            if fov is not None and (only is None or fov in only):
-                annotation = path.stem[len(fov) + 1:]
-                if annotation and annotation not in names:
-                    names.append(annotation)
+            if fov is not None and path.stem[len(fov) + 1:]:
+                found.append((fov, path.stem[len(fov) + 1:]))
+        return found
+
+    def _annotation_names_in(self, folder, only: Optional[Collection[str]] = None) -> List[str]:
+        """Annotation names in *folder*, from files named after this dataset's FOVs.
+
+        With *only*, just the files of those FOVs count.
+        """
+        names: List[str] = []
+        for fov, annotation in self._annotation_files_in(folder):
+            if (only is None or fov in only) and annotation not in names:
+                names.append(annotation)
         return names
+
+    def _annotation_fovs_by_name(self) -> Dict[str, List[str]]:
+        """``{annotation: [FOVs that have it]}`` over every annotation folder, from the file names."""
+        found: Dict[str, List[str]] = {}
+        for folder in self._annotation_folders():
+            try:
+                files = self._annotation_files_in(folder)
+            except OSError:
+                continue
+            for fov, annotation in files:
+                fovs = found.setdefault(annotation, [])
+                if fov not in fovs:
+                    fovs.append(fov)
+        return {name: sorted(fovs) for name, fovs in sorted(found.items())}
+
+    def _annotation_location_text(self) -> str:
+        """Which FOVs have pixel annotations, when the FOV on screen (or the map) has none; else ``""``."""
+        elsewhere = self._annotation_fovs_by_name()
+        if not elsewhere:
+            return ""
+        here = "on this map" if getattr(self, "_map_mode_active", False) else "for this FOV"
+        parts = []
+        for name, fovs in list(elsewhere.items())[:3]:
+            shown = ", ".join(fovs[:5]) + (f" and {len(fovs) - 5} more" if len(fovs) > 5 else "")
+            parts.append(f"<b>{html_lib.escape(name)}</b> exists for {html_lib.escape(shown)}")
+        if len(elsewhere) > 3:
+            parts.append(f"{len(elsewhere) - 3} more layer(s)")
+        return f"<i>No pixel annotation {here}.</i> " + "; ".join(parts) + ". Open one of those FOVs to show it."
 
     def _write_pixel_annotation_arrays(self, arrays: Mapping, name: str, overwrite: bool) -> None:
         from ..pixel_clustering import MODEL_FILE, ResultStore

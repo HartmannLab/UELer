@@ -1058,6 +1058,9 @@ class uicomponents:
             style={'description_width': 'auto'}
         )
         self.annotation_display_checkbox.observe(viewer.on_annotation_toggle, names='value')
+        # Shown when the FOV on screen (or the map) has no pixel annotation but
+        # other FOVs do: names them, so a greyed-out checkbox is not taken for a lost result.
+        self.annotation_location_note = HTML(value='', layout=Layout(display='none'))
 
         self.annotation_selector = Dropdown(
             options=[],

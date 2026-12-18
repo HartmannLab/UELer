@@ -546,3 +546,33 @@ In map mode a pixel clustering result could not be shown: it was written to `pix
 python tools/run_test_suite.py --max-skips 0
 ```
 - ✅ 1844 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
+
+## **Update Summary: a note naming the FOVs that have pixel annotations (follow-up)**
+
+After the map-mode fix, a run worked, but on a FOV that was not clustered **Show annotation** was still greyed out with nothing saying why, which again read as a lost result.
+
+---
+
+### **Actions Taken**
+- **Added a location note under Show annotation:**
+  `annotation_location_note` is shown when the FOV on screen (or the map shown) has no pixel annotation but the dataset has some. It names up to three layers and up to five FOVs for each, read from the file names in every annotation folder (`_annotation_files_in`, `_annotation_fovs_by_name`), so it needs no image reads.
+- **Ruled out listing every layer in Annotation: whatever the FOV:**
+  it would offer layers that draw nothing on the FOV shown; the list stays accurate and the note points to where the layers are.
+- **Kept lightweight viewers working:**
+  the controls rebuild skips the note when a UI has no such widget, as the test stand-ins do.
+
+---
+
+### **Files Changed**
+- `ueler/viewer/ui_components.py` — `annotation_location_note`.
+- `ueler/viewer/main_viewer.py` — `_annotation_files_in` (shared with `_annotation_names_in`), `_annotation_fovs_by_name`, `_annotation_location_text`; `_refresh_annotation_selector` fills the note; the note sits under the checkbox.
+- `tests/test_map_mode_pixel_annotations.py` — 3 new tests.
+- `doc/log.md`, `README.md`, `docs/tutorials/pixel-clustering.md`.
+
+---
+
+### **Tests**
+```bash
+python tools/run_test_suite.py --max-skips 0
+```
+- ✅ 1847 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12

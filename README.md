@@ -167,7 +167,7 @@ For more details, see the [user guide](https://hartmannlab.github.io/UELer/lates
 
 - **Masks saved with an extra size-1 axis load again.** A label image saved as `(H, W, 1)` or as a one-plane stack used to stop that FOV's masks from loading; masks and annotations in either layout now load as ordinary 2-D images.
 
-- **Pixel annotations show in map mode.** A pixel clustering result, or any pixel annotation, made for the tiles of a map is now offered under **Annotation:** and drawn on the map; before, only the layers of the FOV shown before map mode were offered.
+- **Pixel annotations show in map mode.** A pixel clustering result, or any pixel annotation, made for the tiles of a map is now offered under **Annotation:** and drawn on the map; before, only the layers of the FOV shown before map mode were offered. On a FOV without pixel annotations, a note under **Show annotation** names the FOVs that have them.
 
 - **Pixie's pixel masks bring their class names.** Add Pixie's `pixel_masks/` folder and the legend shows the names you gave in Pixie's metacluster step, read from `pixel_meta_cluster_mapping.csv`.
 

@@ -1,4 +1,10 @@
 ### v0.6.2-rc1
+**Pixel annotations: a FOV without one says which FOVs have them**
+
+- **A greyed-out Show annotation looked like a lost result.** The checkbox is enabled only when the FOV on screen (or a tile of the map shown) has a pixel annotation, so after clustering other FOVs it stayed disabled with no explanation.
+- **A note under the checkbox now names the layers and their FOVs** when the FOV on screen (or the map) has none, for example "No pixel annotation for this FOV. **pc** exists for FOV2, FOV3. Open one of those FOVs to show it." It is read from the annotation folders' file names (`_annotation_fovs_by_name`, `_annotation_location_text` in `ueler/viewer/main_viewer.py`; `annotation_location_note` in `ueler/viewer/ui_components.py`), lists up to three layers and five FOVs each, and is hidden otherwise.
+- Tests: `tests/test_map_mode_pixel_annotations.py` (3 new). Record: `dev_note/issue_tracking/pixel_clustering.md`.
+
 **Map mode: pixel annotations of the map's tiles are offered and drawn**
 
 - **The bug** (`ueler/viewer/main_viewer.py`): **Annotation:** listed only the layers of the FOV selector's value. In map mode that selector is disabled and keeps the FOV shown before map mode, which need not be on the map. A pixel clustering run on the map's tiles, or a layer saved earlier for them, was written to disk but never offered: the display toggle stayed disabled and nothing was drawn, so the result looked unsaved.
