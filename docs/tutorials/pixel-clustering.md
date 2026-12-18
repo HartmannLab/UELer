@@ -72,7 +72,7 @@ Open **Pixel clustering** in the right-hand plugin panel. It is there with or wi
 
 The run happens in the background, so the notebook and the viewer stay usable. A bar and a status line follow its stages: finding nuclei (only when a nuclear channel is used), measuring channel ranges, drawing training pixels, training the map, and assigning pixels. **Cancel** stops it after the FOV it is on. A cancelled or failed run keeps nothing, and an earlier result of the same name stays as it was.
 
-When the run ends, the result is shown as a pixel annotation and opened in the **Heatmap** plugin (see [Group, name and colour the classes](#group-name-and-colour-the-classes)). The **Results** part of the panel lists every result saved for this dataset under **Result:**, with a short summary; **Open in heatmap** opens the chosen one.
+When the run ends, the result is shown as a pixel annotation and opened in the **Heatmap** plugin (see [Group, name and colour the classes](#group-name-and-colour-the-classes)). The **Results** part of the panel lists every result saved for this dataset under **Result:**, with a short summary; **Open in heatmap** opens the chosen one. In map mode, **Annotation:** offers the layers of the map's tiles; if none of the FOVs you clustered is on the map shown, the status line says so.
 
 ### Group, name and colour the classes
 

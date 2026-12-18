@@ -9,7 +9,7 @@ import glob
 from dataclasses import dataclass, replace as dataclass_replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Collection, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -1143,10 +1143,12 @@ class ImageMaskViewer:
                 return
             self._activate_map_mode(candidate)
             self._refresh_map_controls()
+            self._refresh_annotations_for_scope()
             self.inform_plugins('on_map_mode_activate')
         else:
             self._deactivate_map_mode()
             self._refresh_map_controls()
+            self._refresh_annotations_for_scope()
             self.inform_plugins('on_map_mode_deactivate')
 
         self.update_display(self.current_downsample_factor)
@@ -1163,6 +1165,7 @@ class ImageMaskViewer:
         if self._map_mode_active:
             self._activate_map_mode(new_value)
             self._refresh_map_controls()
+            self._refresh_annotations_for_scope()
             self.inform_plugins('on_map_mode_activate')
             self.update_display(self.current_downsample_factor)
             self.inform_plugins('on_fov_change')
@@ -1541,7 +1544,9 @@ class ImageMaskViewer:
                     logger.debug(f"[viewer] Failed to invalidate map cache for {fov_name}")
 
     def _invalidate_all_map_tiles(self) -> None:
-        self._map_tile_cache.clear()
+        cache = getattr(self, "_map_tile_cache", None)
+        if cache is not None:
+            cache.clear()
 
     def is_no_image_mode_enabled(self) -> bool:
         checkbox = getattr(getattr(self, "ui_component", None), "no_image_checkbox", None)
@@ -2834,13 +2839,49 @@ class ImageMaskViewer:
                 folders.append(folder)
         return folders
 
+    def _annotation_scope_fovs(self) -> List[str]:
+        """FOVs whose pixel annotations **Annotation:** offers: the active map's tiles, else the FOV on screen.
+
+        In map mode the FOV selector is disabled and keeps the FOV shown before,
+        which need not be on the map at all.
+        """
+        if getattr(self, "_map_mode_active", False) and getattr(self, "_active_map_id", None):
+            descriptor = (getattr(self, "_map_descriptors", None) or {}).get(self._active_map_id)
+            tiles = [str(spec.name) for spec in getattr(descriptor, "fovs", ()) or ()]
+            if tiles:
+                return tiles
+        selector = getattr(getattr(self, "ui_component", None), "image_selector", None)
+        fov = getattr(selector, "value", None)
+        return [str(fov)] if fov else []
+
+    def _annotation_names_for(self, fovs: Sequence[str]) -> List[str]:
+        """Annotation layers any of *fovs* has, sorted.
+
+        Read from the cache; in map mode also from the file names in the
+        annotation folders, since most tiles are not loaded until they are drawn.
+        """
+        names = set()
+        for fov in fovs:
+            names.update(self.annotation_cache.get(fov, {}).keys())
+        if getattr(self, "_map_mode_active", False):
+            wanted = set(fovs)
+            for folder in self._annotation_folders():
+                try:
+                    names.update(self._annotation_names_in(folder, only=wanted))
+                except OSError:
+                    continue
+        return sorted(names)
+
+    def _refresh_annotations_for_scope(self) -> None:
+        """Offer the annotation layers of the map just activated (or the FOV just returned to)."""
+        if getattr(self, "annotations_available", False):
+            self._refresh_annotation_selector()
+
     def _refresh_annotation_selector(self):
-        """Offer the current FOV's annotation layers in **Annotation:** and enable the controls."""
+        """Offer the annotation layers of the FOV on screen (or the map's tiles) and enable the controls."""
         selector = getattr(self.ui_component, "annotation_selector", None)
         display_toggle = getattr(self.ui_component, "annotation_display_checkbox", None)
-        available_annotation_names = []
-        if self.ui_component.image_selector.value in self.annotation_cache:
-            available_annotation_names = sorted(self.annotation_cache[self.ui_component.image_selector.value].keys())
+        available_annotation_names = self._annotation_names_for(self._annotation_scope_fovs())
 
         option_pairs = [(name, name) for name in available_annotation_names]
 
@@ -4735,8 +4776,11 @@ class ImageMaskViewer:
         self._file_class_names = found
         return found
 
-    def _annotation_names_in(self, folder) -> List[str]:
-        """Annotation names in *folder*, from files named after this dataset's FOVs."""
+    def _annotation_names_in(self, folder, only: Optional[Collection[str]] = None) -> List[str]:
+        """Annotation names in *folder*, from files named after this dataset's FOVs.
+
+        With *only*, just the files of those FOVs count.
+        """
         fovs = sorted((str(f) for f in getattr(self, "available_fovs", []) or []), key=len, reverse=True)
         names: List[str] = []
         for path in sorted(Path(folder).iterdir()):
@@ -4744,7 +4788,7 @@ class ImageMaskViewer:
                 continue
             # The longest matching FOV name wins, so "A_1_x" is FOV "A_1", not "A".
             fov = next((f for f in fovs if path.stem.startswith(f + "_")), None)
-            if fov is not None:
+            if fov is not None and (only is None or fov in only):
                 annotation = path.stem[len(fov) + 1:]
                 if annotation and annotation not in names:
                     names.append(annotation)
@@ -4812,7 +4856,11 @@ class ImageMaskViewer:
         return None
 
     def _reload_annotations(self, select: Optional[str] = None, show: bool = True) -> None:
-        """Drop the annotation caches, reread the current FOV and rebuild the section."""
+        """Drop the annotation caches, reread the current FOV and rebuild the section.
+
+        In map mode the map's tiles count, not the FOV selector's value, and the
+        rendered tiles are dropped so a layer replaced under the same name is redrawn.
+        """
         self.annotation_cache.clear()
         self.annotation_label_cache.clear()
         if select:
@@ -4821,13 +4869,19 @@ class ImageMaskViewer:
         fov = getattr(getattr(self.ui_component, "image_selector", None), "value", None)
         if fov:
             self._load_annotations_into_cache(fov)
-        present = self.annotation_cache.get(fov, {}) if fov else {}
+        if getattr(self, "_map_mode_active", False):
+            self._invalidate_all_map_tiles()
+        scope = self._annotation_scope_fovs()
+        present = self._annotation_names_for(scope)
         if select and select in present:
             self.active_annotation_name = select
             if show:
                 self.annotation_display_enabled = True
         elif select:
-            logger.info("Pixel annotation '%s' has no image for the FOV on screen (%s).", select, fov)
+            logger.info(
+                "Pixel annotation '%s' has no image for the FOV(s) on screen (%s).",
+                select, ", ".join(scope[:5]) + (" …" if len(scope) > 5 else ""),
+            )
         self._refresh_annotation_selector()
         self.update_controls(None)
 
@@ -4905,8 +4959,11 @@ class ImageMaskViewer:
         if existing_ids:
             return
 
-        fov_annotations = self.annotation_cache.get(self.ui_component.image_selector.value, {})
-        annotation_array = fov_annotations.get(annotation_name)
+        annotation_array = None
+        for fov in self._annotation_scope_fovs():
+            annotation_array = self.annotation_cache.get(fov, {}).get(annotation_name)
+            if annotation_array is not None:
+                break
         if annotation_array is None:
             return
 

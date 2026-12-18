@@ -478,15 +478,26 @@ class PixelClusteringPlugin(PluginBase):
         self._show_on_viewer(result)
         self.refresh_results(select=result.store.name if result.store is not None else None)
         counts = result.profiles()[1]
-        self._say(
-            f"Done: {len(result.fovs)} FOV(s), {result.n_classes} classes, "
-            f"{int(counts.sum()):,} pixels clustered. Shown as the pixel annotation '{self.result_dropdown.value}'."
-        )
+        done = f"Done: {len(result.fovs)} FOV(s), {result.n_classes} classes, {int(counts.sum()):,} pixels clustered."
+        shown = f"Shown as the pixel annotation '{self.result_dropdown.value}'"
+        note = self._off_screen_note(result.fovs)
+        self._say(f"{done} {shown}.{note}")
         if self._heatmap() is not None and self.open_in_heatmap():
-            self._say(
-                f"Done: {len(result.fovs)} FOV(s), {result.n_classes} classes, {int(counts.sum()):,} pixels clustered. "
-                f"Shown as the pixel annotation '{self.result_dropdown.value}' and opened in the heatmap."
-            )
+            self._say(f"{done} {shown} and opened in the heatmap.{note}")
+
+    def _off_screen_note(self, fovs) -> str:
+        """A hint when none of *fovs* is on screen (the FOV shown, or the map's tiles)."""
+        scope = getattr(self.main_viewer, "_annotation_scope_fovs", None)
+        if not callable(scope):
+            return ""
+        try:
+            on_screen = set(scope())
+        except Exception:  # noqa: BLE001 - only a hint
+            return ""
+        if not on_screen or on_screen.intersection(fovs):
+            return ""
+        where = "on this map" if getattr(self.main_viewer, "_map_mode_active", False) else "on screen"
+        return f" None of its FOVs is {where}; open one of them to see it."
 
     def _show_on_viewer(self, result) -> None:
         add = getattr(self.main_viewer, "add_pixel_annotations", None)

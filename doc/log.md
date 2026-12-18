@@ -1,4 +1,11 @@
 ### v0.6.2-rc1
+**Map mode: pixel annotations of the map's tiles are offered and drawn**
+
+- **The bug** (`ueler/viewer/main_viewer.py`): **Annotation:** listed only the layers of the FOV selector's value. In map mode that selector is disabled and keeps the FOV shown before map mode, which need not be on the map. A pixel clustering run on the map's tiles, or a layer saved earlier for them, was written to disk but never offered: the display toggle stayed disabled and nothing was drawn, so the result looked unsaved.
+- **The fix:** `_annotation_scope_fovs` gives the FOVs that count (the active map's tiles in map mode, the FOV on screen otherwise), and `_refresh_annotation_selector`, `_reload_annotations` and `_ensure_annotation_metadata` use it. In map mode the names also come from the file names in the annotation folders (`_annotation_names_in(folder, only=...)`), since tiles are read only when drawn. Activating map mode, switching maps and leaving map mode refresh the list, and adding annotations drops the rendered map tiles, so a layer replaced under the same name is redrawn. Outside map mode nothing changes.
+- **Pixel clustering** (`ueler/viewer/plugin/pixel_clustering.py`): when none of a run's FOVs is on screen (or on the map shown), the done message says so.
+- Tests: `tests/test_map_mode_pixel_annotations.py` (5 new). Record: `dev_note/issue_tracking/pixel_clustering.md`.
+
 **Test gate: skips that need a newer Python are not counted on an older one**
 
 - **`make test-ci` and CI failed on Python 3.10 and 3.11** with 34 skipped tests: the SpatialData tests, whose dependency needs Python 3.12, against `--max-skips 0`. `tools/run_test_suite.py` now leaves out of the count a skip whose reason says `(needs Python X.Y+)` when running on an older Python, and lists it separately; on X.Y or newer it counts as before. Every other skip still fails the gate.

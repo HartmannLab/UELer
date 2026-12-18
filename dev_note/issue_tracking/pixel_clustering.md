@@ -514,3 +514,35 @@ python -m unittest discover -s tests -t .
 ```
 
 - ✅ 1836 tests OK on Python 3.10 (34 skipped) and 3.12
+
+## **Update Summary: pixel annotations in map mode (follow-up)**
+
+In map mode a pixel clustering result could not be shown: it was written to `pixel_annotations/`, but **Annotation:** never offered it, so it looked as if it had not been saved.
+
+---
+
+### **Actions Taken**
+- **Found the cause:**
+  **Annotation:** listed the layers of `image_selector.value`, and `_reload_annotations` selected the new layer only if that FOV had it. In map mode the selector is disabled and keeps the FOV shown before map mode, usually not one of the map's tiles and not one the run covered. The files were fine; reopening the dataset hit the same check, and nothing refreshed the list when map mode was turned on.
+- **Made the annotation list follow what is on screen:**
+  `_annotation_scope_fovs` returns the active map's tiles in map mode and the selector's FOV otherwise; `_refresh_annotation_selector`, `_reload_annotations` and `_ensure_annotation_metadata` use it. In map mode the names are read from the annotation folders' file names too (`_annotation_names_in(folder, only=...)`, still matching the longest FOV name), because a tile's annotations are loaded only when it is drawn; loading every tile to list names was ruled out as too slow for large maps.
+- **Refreshed at the right moments:**
+  map activation, map switch and deactivation call `_refresh_annotations_for_scope`; `_reload_annotations` clears the map tile cache, whose key holds the layer's name and palette but not its pixels, so a rerun under the same name would otherwise keep old tiles.
+- **Told the user when a run is off screen:**
+  the panel's done message adds a note when none of the run's FOVs is the FOV shown or on the map shown. The FOV list's default (the selector's FOV) was left as it is; picking the map's tiles automatically could start a very large run.
+
+---
+
+### **Files Changed**
+- `ueler/viewer/main_viewer.py` — `_annotation_scope_fovs`, `_annotation_names_for`, `_refresh_annotations_for_scope`; `_annotation_names_in(only=)`; the selector, reload, metadata and map toggles use the scope; `_invalidate_all_map_tiles` tolerates a viewer without a tile cache.
+- `ueler/viewer/plugin/pixel_clustering.py` — `_off_screen_note` in the done message.
+- `tests/test_map_mode_pixel_annotations.py` — new, 5 tests (they fail on the previous code).
+- `doc/log.md`, `README.md`, `dev_note/topic_map_mode_spatial.md`, `docs/tutorials/pixel-clustering.md`.
+
+---
+
+### **Tests**
+```bash
+python tools/run_test_suite.py --max-skips 0
+```
+- ✅ 1844 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
