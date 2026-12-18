@@ -1,4 +1,4 @@
-### v0.6.2-rc1
+### v0.6.2-rc2
 **Pixel annotations: a FOV without one says which FOVs have them**
 
 - **A greyed-out Show annotation looked like a lost result.** The checkbox is enabled only when the FOV on screen (or a tile of the map shown) has a pixel annotation, so after clustering other FOVs it stayed disabled with no explanation.
@@ -12,6 +12,7 @@
 - **Pixel clustering** (`ueler/viewer/plugin/pixel_clustering.py`): when none of a run's FOVs is on screen (or on the map shown), the done message says so.
 - Tests: `tests/test_map_mode_pixel_annotations.py` (5 new). Record: `dev_note/issue_tracking/pixel_clustering.md`.
 
+### v0.6.2-rc1
 **Test gate: skips that need a newer Python are not counted on an older one**
 
 - **`make test-ci` and CI failed on Python 3.10 and 3.11** with 34 skipped tests: the SpatialData tests, whose dependency needs Python 3.12, against `--max-skips 0`. `tools/run_test_suite.py` now leaves out of the count a skip whose reason says `(needs Python X.Y+)` when running on an older Python, and lists it separately; on X.Y or newer it counts as before. Every other skip still fails the gate.
