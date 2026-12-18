@@ -1,3 +1,8 @@
+### v0.6.2
+**Stable release: SpatialData and OME-Zarr input and export, pixel annotations added at any time, pixel clustering with Pixie's method and its classes edited in the Heatmap plugin, Pixie's class names, pixel annotations in map mode, and a Marker Sets hint line**
+
+- **Promotes v0.6.2-rc2 unchanged.** Only the version declarations and release notes differ from the candidate.
+
 ### v0.6.2-rc2
 **Pixel annotations: a FOV without one says which FOVs have them**
 

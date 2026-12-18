@@ -155,7 +155,7 @@ The GUI can be split into four main regions (wide plugins toggle the optional fo
 For more details, see the [user guide](https://hartmannlab.github.io/UELer/latest/tutorials/user-interface).
 
 ## New Update  
-### **UELer v0.6.2-rc2 Summary**
+### **UELer v0.6.2 Summary**
 
 - **SpatialData and OME-Zarr stores open directly.** `ueler.run_viewer_spatialdata(...)` takes a SpatialData object, a `.zarr` store (path, URL or `.zip`) or a plain OME-Zarr image: image elements become FOVs, labels become masks and the table becomes the cell table. It needs the optional `spatialdata` extra on Python 3.12; see [SpatialData and OME-Zarr](https://hartmannlab.github.io/UELer/latest/tutorials/spatialdata).
 
@@ -169,9 +169,11 @@ For more details, see the [user guide](https://hartmannlab.github.io/UELer/lates
 
 - **Pixel annotations show in map mode.** A pixel clustering result, or any pixel annotation, made for the tiles of a map is now offered under **Annotation:** and drawn on the map; before, only the layers of the FOV shown before map mode were offered. On a FOV without pixel annotations, a note under **Show annotation** names the FOVs that have them.
 
+- **The Marker Sets panel says what to do and what happened.** With no saved sets it says how to save the first one, after each button it reports the result or why nothing happened, and Load, Update and Delete stay greyed out until a set is chosen.
+
 - **Pixie's pixel masks bring their class names.** Add Pixie's `pixel_masks/` folder and the legend shows the names you gave in Pixie's metacluster step, read from `pixel_meta_cluster_mapping.csv`.
 
-_Earlier changes (v0.6.2-alpha1 and before) are in the [update log](https://github.com/HartmannLab/UELer/blob/main/doc/log.md)._
+_Earlier changes (v0.6.1 and before) are in the [update log](https://github.com/HartmannLab/UELer/blob/main/doc/log.md)._
 
 ## License
 UELer is released under the **BSD 3-Clause License** — see
