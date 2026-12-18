@@ -548,6 +548,27 @@ class MaybeShowSetupDialogTests(unittest.TestCase):
 
             self.assertFalse(ImageMaskViewer.maybe_show_setup_dialog(viewer))
 
+    def test_run_setup_again_asks_every_step_and_records_them(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            viewer = self._viewer(folder)
+            ImageMaskViewer.maybe_show_setup_dialog(viewer)
+            viewer.ui_component.setup_dialog.advance()
+            self.assertFalse(ImageMaskViewer.maybe_show_setup_dialog(viewer))
+
+            self.assertTrue(ImageMaskViewer.rerun_setup_dialog(viewer))
+            dialog = viewer.ui_component.setup_dialog
+            self.assertEqual(dialog.current_step.key, "images")
+            # Not stacked over an open dialog.
+            self.assertFalse(ImageMaskViewer.rerun_setup_dialog(viewer))
+            dialog.advance()
+            self.assertFalse(dialog.is_open)
+            self.assertFalse(ImageMaskViewer.maybe_show_setup_dialog(viewer))
+
+    def test_run_setup_again_waits_for_the_widget_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            viewer = self._viewer(folder, displayed=False)
+            self.assertFalse(ImageMaskViewer.rerun_setup_dialog(viewer))
+
     def test_a_cell_table_arriving_later_asks_only_about_itself(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             viewer = self._viewer(folder)

@@ -358,6 +358,22 @@ def _batched_display_updates(viewer, render=True):
                 viewer.update_display(factor)
 
 
+def _open_setup_dialog(viewer, *, ask_all: bool) -> bool:
+    """Open the setup dialog on *viewer*: the unanswered steps, or with *ask_all* every step that applies.
+
+    A function, not a method, so light viewer stand-ins can borrow the methods that call it.
+    """
+    ui_component = getattr(viewer, "ui_component", None)
+    dialog = getattr(ui_component, "setup_dialog", None)
+    if dialog is None or not getattr(viewer, "_widget_displayed", False):
+        return False
+    path = setup_state_path(viewer)
+    steps = build_setup_steps(viewer, seen=() if ask_all else load_seen_steps(path))
+    if not steps:
+        return False
+    return dialog.open(steps, on_close=lambda keys: record_seen_steps(path, keys))
+
+
 class ImageMaskViewer:
     def __init__(self, base_folder, masks_folder=None, annotations_folder=None, debug=False,
                  data_source=None, settings_path=None):
@@ -6273,15 +6289,16 @@ class ImageMaskViewer:
         screen yet (opening a modal into a tree that has not been displayed
         would show it on the *next* render, over whatever is there then).
         """
-        ui_component = getattr(self, "ui_component", None)
-        dialog = getattr(ui_component, "setup_dialog", None)
-        if dialog is None or not getattr(self, "_widget_displayed", False):
-            return False
-        path = setup_state_path(self)
-        steps = build_setup_steps(self, seen=load_seen_steps(path))
-        if not steps:
-            return False
-        return dialog.open(steps, on_close=lambda keys: record_seen_steps(path, keys))
+        return _open_setup_dialog(self, ask_all=False)
+
+    def rerun_setup_dialog(self, _button=None):
+        """**Run setup again** (Advanced Settings → Data mapping): every step that applies, answered or not.
+
+        For a setting met only later, such as the batch key: the dialog shows
+        the same live fields as the panel. ``False`` when it cannot open (not
+        on screen yet, or already open).
+        """
+        return _open_setup_dialog(self, ask_all=True)
 
     def update_keys(self, *args):
         # Update key attributes based on the loaded widget values.

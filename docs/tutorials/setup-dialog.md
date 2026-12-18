@@ -49,7 +49,7 @@ load_cell_table(viewer, cell_table=table)                           # asks: the 
 
 Loading the table later in the same notebook asks only about the new columns instead of repeating the whole wizard. Closing counts as answered whether you pressed **Done** or **Skip setup** — a question you deliberately dismissed should not come back on every load.
 
-**To see the dialog again**, delete `setup_dialog.json` from the dataset's `.UELer` folder and reload. You rarely need to: every field it asks for stays editable under **Advanced Settings** for the life of the session.
+**To see the dialog again**, click **Run setup again** at the top of **Advanced Settings → Data mapping**. It opens every step that applies to the dataset, answered or not, which is the way back to a setting you skipped or only need later, such as the batch key. Every field it asks for also stays editable under **Advanced Settings** for the life of the session.
 
 !!! note "A read-only settings folder costs you a repeated dialog, not a failed session"
     If UELer cannot write the record — a dataset folder you only have read access to — the dialog simply asks again next time. Nothing else is affected.

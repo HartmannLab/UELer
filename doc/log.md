@@ -1,4 +1,10 @@
 ### v0.6.3-alpha1
+**Run setup again, in Advanced Settings → Data mapping**
+
+- **The setup dialog could not be brought back.** It opens once per dataset and records the answered steps in `.UELer/setup_dialog.json`; reopening it meant deleting that file, so a step skipped at first, or needed only later (the optional **Batches** step), was reachable only through the panel fields.
+- **Run setup again** at the top of the **Data mapping** tab (`rerun_setup_button` in `ueler/viewer/ui_components.py`) opens every step that applies to the dataset, answered or not (`ImageMaskViewer.rerun_setup_dialog`). It shares one opener with the first-run trigger (`_open_setup_dialog` in `ueler/viewer/main_viewer.py`), so it waits for the widget tree to be on screen, never stacks over an open dialog, and records the steps when closed.
+- Tests: `tests/test_issue142_setup_dialog.py` (2 new). Docs: `setup-dialog.md` ("To see the dialog again"), `user-interface.md`. Record: `dev_note/issue_tracking/batch_correction.md`.
+
 **Batch correction (ComBat), set up in Data mapping**
 
 - **Cell tables pooled from several slides or runs could not be corrected for batch,** so FlowSOM could split cells by batch rather than by type. New `ueler/batch_correction.py`: ComBat (parametric empirical Bayes, no covariates; Johnson, Li and Rabinovic 2007) in numpy, with `scanpy.pp.combat`'s estimators, and `correct_batches(viewer, markers, batch_column, *, arcsinh_cofactor=None, suffix="_combat", overwrite=False)`, exported as `ueler.correct_batches`. It writes `<marker>_combat` columns beside the raw ones (NaN where a value or the batch is missing) and tells the plugins the table changed. One method on purpose: there is no gold standard, so UELer offers a well-known one, documents its assumption (a similar mix of cells in every batch) and keeps the raw values to compare against.

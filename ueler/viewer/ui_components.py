@@ -985,7 +985,18 @@ class uicomponents:
             selected_index=None,
         )
 
+        # Opens the setup dialog again with every step that applies, for a
+        # setting met only after the first run (the batch key, say).
+        self.rerun_setup_button = Button(
+            description='Run setup again',
+            icon='list-ol',
+            tooltip="Open the setup dialog again: pixel size, the mapping keys and the optional batch correction.",
+            layout=Layout(width='auto', margin='0 0 6px 0'),
+        )
+        self.rerun_setup_button.on_click(viewer.rerun_setup_dialog)
+
         identifiers_VBox = VBox([
+            self.rerun_setup_button,
             self.x_key,
             self.y_key,
             self.mask_key,

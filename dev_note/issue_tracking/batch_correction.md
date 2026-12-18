@@ -69,3 +69,33 @@ ComBat batch correction of cell-table markers, reachable from **Data mapping**, 
 python tools/run_test_suite.py --max-skips 0
 ```
 - ✅ 1869 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
+
+---
+
+## **Update Summary: Run setup again (follow-up)**
+
+Once setup was done, the optional *Batches* step could not be shown again: the dialog opens once per dataset, and the only way back was deleting `.UELer/setup_dialog.json`.
+
+---
+
+### **Actions Taken**
+- **Added Run setup again at the top of the Data mapping tab:**
+  `rerun_setup_button` calls `ImageMaskViewer.rerun_setup_dialog`, which opens every step that applies, ignoring the record of answered ones; closing it records them as before. Placed in **Advanced Settings**, where the fields it shows already live, rather than in the FlowSOM panel or as a notebook-only call: the batch controls stay in one place.
+- **One opener for both triggers:**
+  `_open_setup_dialog(viewer, *, ask_all)` is a module-level function, because the setup tests call the trigger methods on light stand-ins; it keeps the first-run rules (no dialog before the widget tree is displayed, none stacked over an open one).
+
+---
+
+### **Files Changed**
+- `ueler/viewer/ui_components.py` — `rerun_setup_button`, first in the Data mapping tab.
+- `ueler/viewer/main_viewer.py` — `rerun_setup_dialog`; `_open_setup_dialog` shared with `maybe_show_setup_dialog`.
+- `tests/test_issue142_setup_dialog.py` — 2 new tests.
+- `docs/tutorials/setup-dialog.md`, `docs/tutorials/user-interface.md`; `doc/log.md`, `README.md`.
+
+---
+
+### **Tests**
+```bash
+python tools/run_test_suite.py --max-skips 0
+```
+- ✅ 1871 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
