@@ -197,6 +197,22 @@ def build_setup_steps(viewer, *, seen: Sequence[str] = ()) -> List[SetupStep]:
                 )
             )
 
+    if getattr(viewer, "cell_table", None) is not None and "batches" not in answered:
+        widgets = _widgets_for(ui_component, ("batch_key", "batch_correction_box"))
+        if widgets:
+            steps.append(
+                SetupStep(
+                    "batches",
+                    "Batches (optional)",
+                    "If your cells come from several slides, runs or patients, choose the column "
+                    "that says which under <b>Batch key</b>, pick the markers and click "
+                    "<b>Correct batches</b>: ComBat writes corrected <code>&lt;marker&gt;_combat</code> "
+                    "columns beside the raw ones. It assumes every batch holds a similar mix of cells. "
+                    "Leave the key empty to skip; it is also under <b>Data mapping</b> later.",
+                    widgets,
+                )
+            )
+
     return steps
 
 

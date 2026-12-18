@@ -37,6 +37,23 @@ resulting cluster label into a cell-table column.
 
 To cluster **pixels** rather than cells, without a segmentation, see [Pixel Annotations and Pixel Clustering](pixel-clustering.md).
 
+### Correct batches before clustering
+
+When the cells come from several slides, runs or patients, a marker can read brighter in one batch than in another for technical reasons, and FlowSOM then splits cells by batch instead of by type. **Correct batches (ComBat)** removes such differences. It is set up with the dataset, under **Advanced Settings → Data mapping**, and offered once as the optional **Batches** step of the [setup dialog](setup-dialog.md):
+
+1. Choose the **Batch key:**, the cell-table column that names each cell's batch (for example the slide). It starts empty and is never guessed.
+2. Open **Correct batches (ComBat)** below it. **Markers:** lists the numeric columns and starts with the ones named like an image channel; Ctrl/Cmd-click to change the choice.
+3. Tick **arcsinh(x / cofactor) first** if the values are raw intensities. ComBat works best on roughly bell-shaped values, and `arcsinh(x / 5)` is the usual transform for them; leave it off for values that are already transformed or normalised.
+4. Click **Correct batches**.
+
+Each marker gets a corrected copy named `<marker>_combat` (on the arcsinh scale if you ticked it), and the raw columns stay. They are ordinary cell-table columns, so FlowSOM's **Channels:**, the heatmap, the scatter plot and the histogram all offer them. They belong to the session: after a restart the key and the choices are restored, and one click corrects again. **Replace existing _combat columns** allows correcting again with other settings. From a notebook:
+
+```python
+ueler.correct_batches(viewer, ["CD3", "CD20", "PanCK"], "slide", arcsinh_cofactor=5)
+```
+
+ComBat (Johnson et al., *Biostatistics* 2007) estimates a shift and a scale for each marker in each batch, and pulls each batch's estimates towards their average over markers, so a small batch is not over-corrected. UELer's version gives the same values as `scanpy.pp.combat`. There is no ground truth for batch correction, and ComBat assumes that every batch holds a similar mix of cells: if one slide really has more T cells, part of that difference is removed too. Compare the clusters on raw and corrected channels, for example with the heatmap, before relying on either. Every batch needs at least two cells, and cells with a missing value get no corrected value.
+
 ---
 
 ## Heatmap: meta-clusters and colors

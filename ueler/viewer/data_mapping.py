@@ -42,6 +42,10 @@ __all__ = [
     "KEY_FIELDS",
     "CELL_TABLE_FIELDS",
     "MASK_FIELD",
+    "BATCH_KEY",
+    "apply_batch_key_options",
+    "marker_options",
+    "default_markers",
     "column_options",
     "apply_options",
     "ensure_option",
@@ -97,6 +101,13 @@ CELL_TABLE_FIELDS = (
 MASK_FIELD = KeyField("mask_key", "Mask key:", ("whole_cell", "cell", "nuclear", "nucleus"))
 
 KEY_FIELDS = CELL_TABLE_FIELDS + (MASK_FIELD,)
+
+#: The optional sixth key: the cell-table column that says which batch (slide,
+#: run, patient) a cell came from, used by **Correct batches (ComBat)**. Not a
+#: :class:`KeyField`, because it is never pre-filled: a guessed coordinate column
+#: shows nothing and is noticed, but a guessed batch column would quietly remove
+#: real differences between groups. Empty means "one batch".
+BATCH_KEY = "batch_key"
 
 
 def build_key_widget(widget_cls, field: KeyField, **kwargs):
@@ -156,6 +167,37 @@ def column_options(schema: Mapping[str, Any], *, numeric_only: bool = False) -> 
         return names
     numeric = [str(name) for name, dtype in (schema or {}).items() if _is_numeric(dtype)]
     return numeric or names
+
+
+def apply_batch_key_options(widget, schema: Mapping[str, Any]) -> None:
+    """Offer the cell table's columns to **Batch key:** without choosing one.
+
+    The value is left as it is, including empty and a column the table no
+    longer has (the ``Combobox`` does not constrain it), so a restored key is
+    never swapped for another.
+    """
+    if widget is None:
+        return
+    names = column_options(schema)
+    if not names:
+        return
+    try:
+        widget.options = names
+    except Exception:
+        logger.debug("[data mapping] could not set the batch key options.", exc_info=True)
+
+
+def marker_options(schema: Mapping[str, Any], exclude: Iterable = ()) -> list:
+    """Numeric columns that could be corrected, without the mapping keys in *exclude*."""
+    skip = {str(name) for name in exclude if name}
+    numeric = [str(name) for name, dtype in (schema or {}).items() if _is_numeric(dtype)]
+    return [name for name in numeric if name not in skip]
+
+
+def default_markers(options: Sequence[str], channels: Iterable) -> list:
+    """The *options* named like an image channel: the usual markers to correct."""
+    wanted = {str(c) for c in channels or ()}
+    return [name for name in options if name in wanted]
 
 
 def _option_values(widget) -> list:

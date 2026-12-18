@@ -1,3 +1,13 @@
+### v0.6.3-alpha1
+**Batch correction (ComBat), set up in Data mapping**
+
+- **Cell tables pooled from several slides or runs could not be corrected for batch,** so FlowSOM could split cells by batch rather than by type. New `ueler/batch_correction.py`: ComBat (parametric empirical Bayes, no covariates; Johnson, Li and Rabinovic 2007) in numpy, with `scanpy.pp.combat`'s estimators, and `correct_batches(viewer, markers, batch_column, *, arcsinh_cofactor=None, suffix="_combat", overwrite=False)`, exported as `ueler.correct_batches`. It writes `<marker>_combat` columns beside the raw ones (NaN where a value or the batch is missing) and tells the plugins the table changed. One method on purpose: there is no gold standard, so UELer offers a well-known one, documents its assumption (a similar mix of cells in every batch) and keeps the raw values to compare against.
+- **Batch key:** joins the five keys in **Advanced Settings → Data mapping** (`ueler/viewer/ui_components.py`, `ueler/viewer/data_mapping.py`). It offers the table's columns but starts empty and is never pre-filled, unlike the other keys: a wrongly guessed batch column would silently remove real differences. It is saved with the other widget states.
+- **Correct batches (ComBat)**, a collapsed section under the keys: **Markers:** (the numeric columns without the mapping keys and earlier `_combat` columns, starting with those named like an image channel), **arcsinh(x / cofactor) first**, **Replace existing _combat columns**, **Correct batches** and a status line that reports the result or the reason nothing happened (`ImageMaskViewer.correct_batches_from_ui`).
+- **Setup dialog:** an optional **Batches** step after **Cell table mapping**, with the same live widgets (`ueler/viewer/setup_dialog.py`).
+- Checked against scanpy 1.11: agreement to 4e-15 on 158 cells in 4 batches; the test fixture is a 12-cell case with scanpy's output, so the tests need no scanpy.
+- Tests: `tests/test_batch_correction.py` (13), `tests/test_batch_correction_ui.py` (9). Docs: `clustering-annotation.md` ("Correct batches before clustering"), `setup-dialog.md`, `user-interface.md`. Plan and record: `dev_note/issue_tracking/batch_correction.md`.
+
 ### v0.6.2
 **Stable release: SpatialData and OME-Zarr input and export, pixel annotations added at any time, pixel clustering with Pixie's method and its classes edited in the Heatmap plugin, Pixie's class names, pixel annotations in map mode, and a Marker Sets hint line**
 

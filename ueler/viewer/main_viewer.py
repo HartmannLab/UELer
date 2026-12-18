@@ -75,8 +75,11 @@ PIXEL_HIGHLIGHT_COLOR = "#ffd400"
 from .data_mapping import (
     CELL_TABLE_FIELDS,
     MASK_FIELD,
+    apply_batch_key_options,
     apply_options,
     column_options,
+    default_markers,
+    marker_options,
 )
 from .widget_restore import restore_widget_value, restore_widget_values
 from .setup_dialog import (
@@ -494,6 +497,8 @@ class ImageMaskViewer:
         self.label_key = "label"
         self.mask_key = "mask"
         self.fov_key = "fov"
+        # Optional: the column saying which batch a cell came from ("" = one batch).
+        self.batch_key = ""
 
         self._debug = debug
         if debug:
@@ -3335,6 +3340,8 @@ class ImageMaskViewer:
             key_name = 'mask_key'
         elif key_name == 'Fov key:':
             key_name = 'fov_key'
+        elif key_name == 'Batch key:':
+            key_name = 'batch_key'
 
         new_key = change['new']
         setattr(self, key_name, new_key)
@@ -6174,10 +6181,85 @@ class ImageMaskViewer:
             preferred=MASK_FIELD.preferred,
             default=MASK_FIELD.preferred[0],
         )
+        if schema:
+            apply_batch_key_options(getattr(ui_component, "batch_key", None), schema)
+            refresh_markers = getattr(self, "_refresh_batch_markers", None)
+            if callable(refresh_markers):
+                refresh_markers(schema)
         # ``on_key_change`` already mirrored every value the calls above
         # changed, but not the ones they left alone; this is the cheap way to
         # guarantee the viewer attributes match the widgets either way.
         self.update_keys()
+
+    def _refresh_batch_markers(self, schema=None) -> None:
+        """Offer the numeric columns under **Markers:**; preselect the image channels.
+
+        A choice already made is kept as far as the new options allow; the
+        mapping keys and the corrected ``_combat`` columns are not offered.
+        """
+        from ..batch_correction import DEFAULT_SUFFIX
+
+        select = getattr(getattr(self, "ui_component", None), "batch_markers_select", None)
+        if select is None:
+            return
+        if schema is None:
+            try:
+                schema = self.cell_table_schema
+            except Exception:
+                schema = {}
+        keys = [getattr(self, name, None) for name in ("x_key", "y_key", "label_key", "fov_key", "batch_key")]
+        options = [name for name in marker_options(schema, exclude=keys) if not name.endswith(DEFAULT_SUFFIX)]
+        if not options or list(select.options) == options:
+            return
+        kept = [name for name in (select.value or ()) if name in options]
+        try:
+            select.options = options
+            select.value = tuple(kept or default_markers(options, getattr(self, "channel_names_set", ()) or ()))
+        except Exception:
+            logger.debug("[batch correction] could not refresh the marker list.", exc_info=True)
+
+    def correct_batches_from_ui(self, _button=None) -> Optional[List[str]]:
+        """**Correct batches**: ComBat on the chosen markers, grouped by **Batch key:**.
+
+        Problems are reported in the section's status line, not raised.
+        """
+        from ..batch_correction import correct_batches
+
+        ui = self.ui_component
+        status = getattr(ui, "batch_status", None)
+
+        def say(message: str, error: bool = False) -> None:
+            if status is not None:
+                colour = "#b00020" if error else "inherit"
+                status.value = f"<span style='color:{colour}'>{message}</span>"
+
+        batch = str(getattr(getattr(ui, "batch_key", None), "value", "") or "").strip()
+        markers = [str(m) for m in (getattr(getattr(ui, "batch_markers_select", None), "value", ()) or ())]
+        cofactor = None
+        if getattr(getattr(ui, "batch_arcsinh_checkbox", None), "value", False):
+            cofactor = float(getattr(getattr(ui, "batch_cofactor_input", None), "value", 5.0) or 0.0)
+        overwrite = bool(getattr(getattr(ui, "batch_overwrite_checkbox", None), "value", False))
+        try:
+            if getattr(self, "cell_table", None) is None:
+                raise ValueError("load a cell table first")
+            if not batch:
+                raise ValueError("choose the column that says which batch a cell came from under Batch key")
+            if not markers:
+                raise ValueError("choose at least one marker")
+            if cofactor is not None and cofactor <= 0:
+                raise ValueError("the arcsinh cofactor must be above 0")
+            names = correct_batches(self, markers, batch, arcsinh_cofactor=cofactor, overwrite=overwrite)
+        except ValueError as exc:
+            say(f"Not corrected: {html_lib.escape(str(exc))}.", error=True)
+            return None
+        n_batches = int(self.cell_table[batch].nunique(dropna=True))
+        shown = ", ".join(html_lib.escape(n) for n in names[:4]) + (f" and {len(names) - 4} more" if len(names) > 4 else "")
+        scale = f" on the arcsinh scale (cofactor {cofactor:g})" if cofactor is not None else ""
+        say(
+            f"Added {len(names)} corrected column(s) over {n_batches} batches{scale}: {shown}. "
+            "They are in every plugin's column lists; compare them with the raw ones."
+        )
+        return names
 
     # ------------------------------------------------------------------
     # Guided setup (#142)
@@ -6213,6 +6295,8 @@ class ImageMaskViewer:
             self.mask_key = self.ui_component.mask_key.value
         if hasattr(self.ui_component, 'fov_key'):
             self.fov_key = self.ui_component.fov_key.value
+        if hasattr(self.ui_component, 'batch_key'):
+            self.batch_key = str(self.ui_component.batch_key.value or "")
         # A key the user retargets -- in the dropdown or in the setup dialog
         # (#142) -- may name a column a lazy table has not read yet; without
         # this the viewer would locate no cells at all (#141).  A no-op for an

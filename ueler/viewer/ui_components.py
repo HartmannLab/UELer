@@ -83,6 +83,7 @@ VBox = _ensure_widget_class("VBox")
 Output = _ensure_widget_class("Output", default=_FallbackOutput)
 Checkbox = _ensure_widget_class("Checkbox")
 IntText = _ensure_widget_class("IntText")
+FloatText = _ensure_widget_class("FloatText")
 Text = _ensure_widget_class("Text")
 Combobox = _ensure_widget_class("Combobox")
 Button = _ensure_widget_class("Button")
@@ -928,12 +929,70 @@ class uicomponents:
             widget.observe(viewer.on_key_change, names='value')
             setattr(self, field.attribute, widget)
 
+        # The optional batch key and the correction that uses it (see
+        # ``BATCH_KEY`` in data_mapping.py for why it is never pre-filled).
+        self.batch_key = Combobox(
+            options=[],
+            value='',
+            placeholder='none: one batch',
+            description='Batch key:',
+            ensure_option=False,
+            continuous_update=False,
+            tooltip="Cell-table column saying which slide, run or patient a cell came from. Used only by Correct batches.",
+        )
+        self.batch_key.observe(viewer.on_key_change, names='value')
+        self.batch_markers_select = SelectMultiple(
+            options=[],
+            value=(),
+            rows=6,
+            description='Markers:',
+            tooltip="Columns to correct; each gets a <marker>_combat copy. Ctrl/Cmd-click to choose several.",
+            layout=Layout(width='auto'),
+        )
+        self.batch_arcsinh_checkbox = Checkbox(
+            value=False,
+            description='arcsinh(x / cofactor) first',
+            tooltip="For raw intensities. The corrected columns stay on the arcsinh scale.",
+            style={'description_width': 'initial'},
+        )
+        self.batch_cofactor_input = FloatText(value=5.0, description='Cofactor:', layout=Layout(width='160px'))
+        self.batch_overwrite_checkbox = Checkbox(
+            value=False,
+            description='Replace existing _combat columns',
+            style={'description_width': 'initial'},
+        )
+        self.batch_correct_button = Button(
+            description='Correct batches',
+            button_style='primary',
+            tooltip="Write ComBat-corrected copies of the chosen markers, grouped by the batch key.",
+        )
+        self.batch_correct_button.on_click(viewer.correct_batches_from_ui)
+        self.batch_status = HTML(
+            value="<i>Choose a <b>Batch key</b> and the markers, then click <b>Correct batches</b>. "
+            "New <code>&lt;marker&gt;_combat</code> columns are added; the raw ones are kept.</i>"
+        )
+        # Also shown, open, by the setup dialog's optional Batches step.
+        self.batch_correction_box = VBox([
+            self.batch_markers_select,
+            HBox([self.batch_arcsinh_checkbox, self.batch_cofactor_input]),
+            self.batch_overwrite_checkbox,
+            self.batch_correct_button,
+            self.batch_status,
+        ])
+        self.batch_correction_section = Accordion(
+            children=[self.batch_correction_box],
+            titles=('Correct batches (ComBat)',),
+            selected_index=None,
+        )
+
         identifiers_VBox = VBox([
             self.x_key,
             self.y_key,
             self.mask_key,
             self.label_key,
             self.fov_key,
+            self.batch_key,
+            self.batch_correction_section,
             ])
         
         display_settings_VBox = VBox([

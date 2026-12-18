@@ -15,6 +15,7 @@ The steps are built from what you actually loaded, so you are never asked about 
 | **Main viewer settings** | always | **Cache Size:**, **Pixel Size (nm):**, **Downsample** |
 | **Mask mapping** | you passed a masks folder | **Mask key:** |
 | **Cell table mapping** | a cell table is loaded | **X key:**, **Y key:**, **Label key:**, **Fov key:** |
+| **Batches (optional)** | a cell table is loaded | **Batch key:** and **Correct batches** (see [Correct batches before clustering](clustering-annotation.md#correct-batches-before-clustering)); leave the key empty to skip |
 
 **Next** moves on, **Back** returns, and the last step's button reads **Done**. **Skip setup** dismisses the whole dialog, not just the step you are on.
 
@@ -59,7 +60,7 @@ Loading the table later in the same notebook asks only about the new columns ins
 
 Everything above is in the left panel, in the **Advanced Settings** accordion, split across two tabs:
 
-- **Data mapping** — the five key fields.
+- **Data mapping** — the five key fields, the optional **Batch key:** and the **Correct batches (ComBat)** section.
 - **Advanced Settings** — in its **Display and performance** section: **Cache Size:**, **Pixel Size (nm):**, **Downsample**.
 
 See [User Interface](user-interface.md#advanced-settings) for the control-by-control map, and [Display Settings](display-settings.md) for the reasoning behind each value.

@@ -31,11 +31,12 @@ __all__ = [
 	"run_viewer_spatialdata",
 	"export_spatialdata",
 	"write_spatialdata_table",
+	"correct_batches",
 	"load_cell_table",
 	"load_bia_cell_table",
 ]
 
-__version__ = "0.6.2"
+__version__ = "0.6.3a1"
 
 
 def __getattr__(name: str) -> Any:
@@ -58,6 +59,9 @@ def __getattr__(name: str) -> Any:
 		# Lazy like the viewer: the export pulls in the image readers.
 		return getattr(_import_module("ueler.spatialdata_export"), name)
 
+	if name == "correct_batches":
+		return _import_module("ueler.batch_correction").correct_batches
+
 	raise AttributeError(f"module 'ueler' has no attribute '{name}'")
 
 
@@ -69,3 +73,4 @@ if TYPE_CHECKING:  # pragma: no cover - for static type checkers only
 	from ueler.viewer import ImageMaskViewer, create_widgets, display_ui  # noqa: F401
 	from ueler import viewer as viewer  # noqa: F401
 	from ueler.spatialdata_export import export_spatialdata, write_spatialdata_table  # noqa: F401
+	from ueler.batch_correction import correct_batches  # noqa: F401

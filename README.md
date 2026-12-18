@@ -155,25 +155,11 @@ The GUI can be split into four main regions (wide plugins toggle the optional fo
 For more details, see the [user guide](https://hartmannlab.github.io/UELer/latest/tutorials/user-interface).
 
 ## New Update  
-### **UELer v0.6.2 Summary**
+### **UELer v0.6.3-alpha1 Summary**
 
-- **SpatialData and OME-Zarr stores open directly.** `ueler.run_viewer_spatialdata(...)` takes a SpatialData object, a `.zarr` store (path, URL or `.zip`) or a plain OME-Zarr image: image elements become FOVs, labels become masks and the table becomes the cell table. It needs the optional `spatialdata` extra on Python 3.12; see [SpatialData and OME-Zarr](https://hartmannlab.github.io/UELer/latest/tutorials/spatialdata).
+- **Batch correction for pooled cell tables.** Set **Batch key:** in **Advanced Settings → Data mapping** to the column that says which slide, run or patient a cell came from, then **Correct batches (ComBat)** writes corrected `<marker>_combat` columns beside the raw ones, for FlowSOM, the heatmap and the plots. It is also an optional step of the setup dialog, and `ueler.correct_batches(...)` in the notebook; see [Correct batches before clustering](https://hartmannlab.github.io/UELer/latest/tutorials/clustering-annotation#correct-batches-before-clustering).
 
-- **Results go back out as SpatialData.** `ueler.write_spatialdata_table(viewer)` writes the cell table, with UELer's clusters, annotations and cell sets as new columns, into the store as a new table (the original stays as it was), or on its own as `.h5ad` / `.zarr`. `ueler.export_spatialdata(viewer, "out.zarr")` turns any dataset UELer opens, folder layout and OME-TIFF included, into a SpatialData store with images, masks, the cell table and map positions.
-
-- **Pixel annotations can be added at any time, and made by clustering pixels.** The **Pixel annotations** section is now always in the left panel. **Add folder** there, or `viewer.add_pixel_annotations(...)` in the notebook, shows a folder of `<fov>_<name>.tiff` class images, or arrays you made, without restarting, on any data source. The new **Pixel clustering** panel, or `ueler.pixel_clustering.cluster_viewer_pixels(viewer, channels)` in the notebook, classifies pixels without a segmentation, with Pixie's method. The panel runs in the background and can be cancelled; the classes are then grouped, named and coloured in the **Heatmap** plugin, whose rows become the result's SOM nodes, and a selected node is highlighted in the image. Pixie's optional steps, an extra blur of a channel and excluding nuclei (from a mask, or from a nuclear channel when there is no segmentation), are computed while reading, with no new images written; the result is shown as soon as it ends; see [Pixel Annotations and Clustering](https://hartmannlab.github.io/UELer/latest/tutorials/pixel-clustering).
-
-- **Labels the cell table does not list are flagged, not dropped.** When the mask linked to the cell table is shown and some of its labels have no table row (often the background, labelled as a region of its own), a note under the mask controls offers to hide them or keep them.
-
-- **Masks saved with an extra size-1 axis load again.** A label image saved as `(H, W, 1)` or as a one-plane stack used to stop that FOV's masks from loading; masks and annotations in either layout now load as ordinary 2-D images.
-
-- **Pixel annotations show in map mode.** A pixel clustering result, or any pixel annotation, made for the tiles of a map is now offered under **Annotation:** and drawn on the map; before, only the layers of the FOV shown before map mode were offered. On a FOV without pixel annotations, a note under **Show annotation** names the FOVs that have them.
-
-- **The Marker Sets panel says what to do and what happened.** With no saved sets it says how to save the first one, after each button it reports the result or why nothing happened, and Load, Update and Delete stay greyed out until a set is chosen.
-
-- **Pixie's pixel masks bring their class names.** Add Pixie's `pixel_masks/` folder and the legend shows the names you gave in Pixie's metacluster step, read from `pixel_meta_cluster_mapping.csv`.
-
-_Earlier changes (v0.6.1 and before) are in the [update log](https://github.com/HartmannLab/UELer/blob/main/doc/log.md)._
+_Earlier changes (v0.6.2 and before) are in the [update log](https://github.com/HartmannLab/UELer/blob/main/doc/log.md)._
 
 ## License
 UELer is released under the **BSD 3-Clause License** — see
