@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -979,6 +979,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../spatialdata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SpatialData and OME-Zarr
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pixel-clustering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pixel Annotations and Clustering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../export/" class="md-nav__link">
         
   
@@ -1821,20 +1877,22 @@ setting to switch on.</p>
 <li><strong>Mask &lt;name&gt;</strong> dropdowns + enable checkboxes — one row per mask layer, each with a single
   uniform colour.</li>
 <li><strong>Mask outline px:</strong> — outline thickness, applied to every mask layer.</li>
+<li><strong>Labels with no cell-table row</strong> — when the mask named by the <strong>Mask key:</strong> is shown and the FOV has labels the cell table has no row for, a note under the mask rows says how many and how much of the image the largest covers (a label that covers much of the image is usually the background, labelled as a region of its own). <strong>Hide them</strong> sets those labels to 0 in every FOV, so they are neither drawn nor clickable; <strong>Show them</strong> undoes it. <strong>Keep</strong> leaves every label shown and stops asking for that mask. The choice lasts for the session. Other mask layers are not checked: they are not linked to the table, and a layer loaded only for display keeps all its labels.</li>
 </ul>
 <p>For per-class fill/outline, opacity, continuous colour scales, and saved palettes, use the
 <strong>Mask painter</strong> plugin instead.</p>
 <h3 id="marker-sets">Marker Sets<a class="headerlink" href="#marker-sets" title="Permanent link">&para;</a></h3>
 <p>Save and restore named channel/color/contrast combinations: <strong>Marker Set:</strong> dropdown, <strong>Set Name:</strong>
-input, and <strong>Load / Save / Update / Delete Marker Set</strong> buttons. <strong>Delete Marker Set</strong> opens a confirmation dialog naming the set before anything is removed (#139).</p>
+input, and <strong>Load / Save / Update / Delete Marker Set</strong> buttons. <strong>Delete Marker Set</strong> opens a confirmation dialog naming the set before anything is removed (#139). A line under the inputs says how to save the first set while there are none, and afterwards reports what the last button did or why it did nothing. <strong>Load</strong>, <strong>Update</strong> and <strong>Delete</strong> are greyed out until a set is chosen.</p>
 <h3 id="pixel-annotations">Pixel annotations<a class="headerlink" href="#pixel-annotations" title="Permanent link">&para;</a></h3>
-<p>Also its own accordion section, visible when <code>annotations_folder</code> contains valid rasters:</p>
+<p>Its own accordion section, always present. A pixel annotation is a class image per FOV (<code>&lt;fov&gt;_&lt;name&gt;.tiff</code>, one integer class per pixel). Until there is one, the section explains how to add it; see <a href="../pixel-clustering/">Pixel Annotations and Pixel Clustering</a>.</p>
 <ul>
 <li><strong>Show annotation</strong> — toggle the annotation overlay.</li>
 <li><strong>Annotation:</strong> — choose which annotation to display.</li>
 <li><strong>Fill alpha:</strong> — overlay transparency.</li>
 <li><strong>Legend labels:</strong> — show class IDs or text labels.</li>
 <li><strong>Edit palette…</strong> — customize per-class colors (with save/load of <code>.pixelannotations.json</code> sets).</li>
+<li><strong>Add pixel annotations</strong> — pick a folder of <code>&lt;fov&gt;_&lt;name&gt;.tiff</code> class images and click <strong>Add folder</strong> to show them without restarting the viewer. From the notebook, <code>viewer.add_pixel_annotations(...)</code> also takes arrays.</li>
 </ul>
 <h3 id="advanced-settings">Advanced Settings<a class="headerlink" href="#advanced-settings" title="Permanent link">&para;</a></h3>
 <p>Two tabs inside one accordion section. The second tab is itself split into collapsible sections:</p>
@@ -1896,9 +1954,10 @@ anything you set there is already applied here.</p>
 <h2 id="right-panel-plugins">Right Panel (Plugins)<a class="headerlink" href="#right-panel-plugins" title="Permanent link">&para;</a></h2>
 <p>Plugins appear as an accordion. <strong>Which plugins load depends on whether a cell table is present:</strong></p>
 <ul>
-<li><strong>Without a cell table</strong>, only these two load — both work on images alone:<ul>
+<li><strong>Without a cell table</strong>, only these three load — all work on images alone:<ul>
 <li><strong>ROI manager</strong> — capture, tag, draw, and browse regions of interest. See <a href="../roi-manager/">Regions of Interest</a>.</li>
 <li><strong>Batch export</strong> — export FOVs, ROIs, and single-cell crops. See <a href="../export/">Batch Export</a>.</li>
+<li><strong>Pixel clustering</strong> — classify pixels by their marker profiles, in the background, and name the classes. See <a href="../pixel-clustering/">Pixel Annotations and Clustering</a>.</li>
 </ul>
 </li>
 <li><strong>With a cell table loaded</strong>, the analytical plugins also appear:<ul>

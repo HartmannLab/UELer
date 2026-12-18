@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -782,6 +782,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../tutorials/spatialdata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SpatialData and OME-Zarr
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/pixel-clustering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pixel Annotations and Clustering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../tutorials/export/" class="md-nav__link">
         
   
@@ -1397,6 +1453,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Heatmap Plugin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pixel-clustering-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pixel clustering source
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1533,6 +1606,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Heatmap Plugin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pixel-clustering-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pixel clustering source
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1620,9 +1710,18 @@ table.</p>
   footer/side placement toggle and the separate horizontal-layout toggle are both gone. The adapter is
   constructed as <code>HeatmapModeAdapter(mode="wide")</code> and never switched.</li>
 <li>Remembers a user-resized figure size across a tree re-cut.</li>
+<li>Fills the footer width the same way the main image fills its row: <code>fit_heatmap_to_footer</code> sets the figure width from the viewer width that the full-screen toggle measures in the browser (<code>host_width</code>, or the viewport while enlarged), less <code>FOOTER_CHROME_PX</code>, keeps the height, and lays the figure out again. ipympl does not resize a figure to fit its widget, so a CSS <code>width: 100%</code> on the canvas is not enough. A rebuild at a remembered size keeps that size until the footer next changes width.</li>
 </ul>
-<p>The plugin class composes four bases — <code>DataLayer</code>, <code>InteractionLayer</code>, <code>DisplayLayer</code>, <code>PluginBase</code> —
-which is why the implementation is spread across <code>heatmap.py</code> and <code>heatmap_layers.py</code>.</p>
+<p>The plugin class composes five bases — <code>PixelSourceLayer</code>, <code>DataLayer</code>, <code>InteractionLayer</code>, <code>DisplayLayer</code>, <code>PluginBase</code> — which is why the implementation is spread across <code>heatmap.py</code>, <code>heatmap_layers.py</code> and <code>_heatmap_pixel_source.py</code>.</p>
+<h3 id="pixel-clustering-source">Pixel clustering source<a class="headerlink" href="#pixel-clustering-source" title="Permanent link">&para;</a></h3>
+<p><code>PixelSourceLayer</code> (<code>ueler/viewer/plugin/_heatmap_pixel_source.py</code>) lets the heatmap show a saved pixel clustering result instead of the cell table. <code>self.pixel_source</code> is <code>None</code> for the cell table, else a <code>PixelProfileSource</code>. The data and display layers ask it through a few hooks rather than branching everywhere: <code>prepare_heatmap_data</code> takes <code>pixel_source.frame()</code> (node means z-scored per channel and capped, as <code>metacluster</code> computes them, index named <code>SOM node</code>); <code>generate_dendrogram</code> starts at <code>pixel_source.cut_for(Z, n_classes)</code>, a height between the merges that leave <em>k</em> groups, so the first cut reproduces the saved classes; <code>_heatmap_markers</code> and <code>_row_counts</code> supply the columns and the pixel count per node. <code>save_to_cell_table</code>, <code>update_linked</code> and <code>trace_cluster</code> hand over to <code>save_pixel_result</code>, <code>highlight_pixels</code> and <code>trace_pixel</code>.</p>
+<ul>
+<li><strong>Switching</strong> goes through <code>select_source</code>; with <code>_unsaved</code> set (any assignment, rename, add/remove, dendrogram click) it asks through <code>PluginBase.confirm</code> and switches only from the dialog's confirm callback, because the dialog has no cancel callback to restore a dropdown. That is why switching is a <strong>Source:</strong> dropdown plus an <strong>Open</strong> button, not a dropdown observer.</li>
+<li><strong>Restoring</strong> (<code>_adopt_saved_classes</code>): when the saved classes are a cut of the tree, each class maps to its meta-cluster; otherwise (a node moved or unassigned by hand) they become <code>meta_cluster_revised</code>. Names come from the result, colours from <code>viewer.annotation_palettes[name]</code>; classes still in the viewer's default grey take the heatmap's colour instead, so the image and the heatmap agree.</li>
+<li><strong>Saving</strong> (<code>PixelProfileSource.save</code>) renumbers classes by pixel total, largest first, keeps only names the user changed, and calls <code>result.set_lut</code>, which rewrites the class images; the viewer then reloads the annotation.</li>
+<li><strong>Linking</strong> uses two viewer hooks: <code>set_pixel_highlight(fov, mask)</code> draws a yellow fill (a <code>MaskRenderSettings</code> appended in <code>render_image</code>, single-FOV view only), and <code>resolve_last_clicked_pixel()</code> returns the FOV and full-resolution pixel of the last image click (<code>ImageDisplay.last_click_viewport</code>).</li>
+<li>Without a cell table, <code>display_ui</code> loads the heatmap too (allow-list in <code>ui_components.py</code>); the cell-only widgets are hidden while a pixel source is shown.</li>
+</ul>
 <hr />
 <h2 id="meta-cluster-management">Meta-Cluster Management<a class="headerlink" href="#meta-cluster-management" title="Permanent link">&para;</a></h2>
 <p>Meta-clusters are stored in a registry with:</p>

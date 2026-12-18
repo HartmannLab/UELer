@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -762,6 +762,62 @@
     
   
     Map Mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/spatialdata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SpatialData and OME-Zarr
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/pixel-clustering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pixel Annotations and Clustering
   
 
     
@@ -2281,6 +2337,7 @@
 multiplexed imaging platform (e.g. IMC) that produces per-channel TIFF files organized in per-FOV
 subdirectories. It also loads <strong>OME-TIFF</strong> files and is compatible with data produced by
 <a href="https://github.com/angelolab/ark-analysis">ark-analysis</a>.</p>
+<p>With the optional <code>spatialdata</code> extra (Python 3.12) it also opens <strong>SpatialData</strong> stores and plain <strong>OME-Zarr</strong> images, and writes any dataset it opens, with your annotations, out as a SpatialData store; see <a href="../tutorials/spatialdata/">SpatialData and OME-Zarr</a>.</p>
 <h3 id="do-i-need-a-cell-table-to-use-ueler">Do I need a cell table to use UELer?<a class="headerlink" href="#do-i-need-a-cell-table-to-use-ueler" title="Permanent link">&para;</a></h3>
 <p>No — the cell table is optional. Without one, UELer runs as an image viewer: multi-channel rendering,
 mask/annotation overlays, ROI capture, and batch export all work, and the right panel shows just the
@@ -2437,6 +2494,7 @@ the viewport. You can lower this on the viewer object:</p>
 <p>The FlowSOM plugin needs the optional <code>pyFlowSOM</code> package. If it isn't installed, the rest of UELer
 still works — only clicking <strong>Run</strong> in the FlowSOM plugin raises <code>pyFlowSOM is required to run the
 FlowSOM plugin</code>. Install <code>pyFlowSOM</code> and restart the kernel.</p>
+<p>Install it with <code>pip install --no-deps pyFlowSOM</code>. Without <code>--no-deps</code>, pip downgrades numpy to 1.x, because pyFlowSOM's metadata asks for it, and that breaks opencv and other packages built for numpy 2. pyFlowSOM itself runs on numpy 2. If numpy was already downgraded, <code>pip install --upgrade "numpy&gt;=2"</code> brings it back. Pixel clustering needs pyFlowSOM in the same way.</p>
 <h3 id="which-features-need-a-cell-table">Which features need a cell table?<a class="headerlink" href="#which-features-need-a-cell-table" title="Permanent link">&para;</a></h3>
 <p>Scatter plot, Histogram, Gallery, Heatmap, FlowSOM, Cell Annotation, Mask painter, Go to, Cell Table
 Editor, and the cell tooltip labels all require a cell table. ROI manager and Batch export work
