@@ -25,7 +25,12 @@ class LeftPanelTests(unittest.TestCase):
         if callable(getattr(panel, "add_class", None)):  # the test stand-in widgets have no classes
             self.assertIn(uc.LEFT_PANEL_CLASS, panel._dom_classes)
         style = panel.children[-1]
-        self.assertIn("overflow-wrap: anywhere", style.value)
+        self.assertIn("overflow-wrap: break-word", style.value)
+        # ``anywhere`` lowers min-content width: table cells shrink to one letter per line.
+        self.assertNotIn("anywhere", style.value)
+        # ipywidgets 8's error box, which gets a fixed inline size when opened.
+        self.assertIn(".jupyter-widgets-error-widget pre", style.value)
+        self.assertIn("height: auto !important", style.value)
         self.assertEqual(style.layout.display, "none")
 
     def test_no_left_panel_container_hides_its_overflow(self):

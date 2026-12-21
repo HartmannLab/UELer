@@ -2,6 +2,7 @@
 **The left panel's scrolling now takes effect under ipywidgets 8**
 
 - **`overflow_x='auto'` did nothing** (`ueler/viewer/ui_components.py`): ipywidgets 8 has no `overflow_x`/`overflow_y` (nor `gap`) on `Layout` and drops them with only a `DeprecationWarning`, so the scrolling added in "Messages are no longer cut off" below never reached the page; the wrapping stylesheet did. The column and its upper section now set `overflow='auto'`, and `gap` is gone from the column (it was ignored before too). The earlier test passed because the suite's stand-in widgets accept any argument; a new test checks the left panel's source for `overflow_x`/`overflow_y`, and the change was checked against real ipywidgets with deprecation warnings raised as errors. 17 other `overflow_x`/`overflow_y` uses elsewhere in `ueler/` are equally ignored and are left for a separate change.
+- **The stylesheet wrapped tables into single letters and missed the error box.** A browser test showed `overflow-wrap: anywhere` shrinking a wide table's cells to one letter per line (it also lowers the minimum width); it is now `break-word`, so overflowing lines still wrap and a wide table scrolls. The ipywidgets 8 error box is a `div.jupyter-widgets-error-widget` with a `<pre>` and a fixed inline size once opened, which the `.widget-error` selector never reached; it now wraps (`pre-wrap`, `height`/`width: auto !important`).
 
 **Pre-release installs take only UELer from TestPyPI**
 

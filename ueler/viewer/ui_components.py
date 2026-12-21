@@ -187,11 +187,18 @@ LEFT_PANEL_CLASS = "ueler-left-panel"
 #: render, the front end's error box. Clipped at the column's edge, such text
 #: lost its end with no way to read it; it now wraps, and what cannot wrap
 #: scrolls (the column scrolls sideways instead of hiding the overflow).
+#: ``break-word``, not ``anywhere``: ``anywhere`` also lowers an element's
+#: minimum width, so a table's cells shrink to one letter per line instead of
+#: the table scrolling. The widget error box (ipywidgets 8) is a
+#: ``div.jupyter-widgets-error-widget`` holding a ``<pre>``; opened, it gets a
+#: fixed inline height and width, hence ``!important``.
 _LEFT_PANEL_STYLE = f"""<style>
-.{LEFT_PANEL_CLASS} .widget-html-content {{ white-space: normal; overflow-wrap: anywhere; }}
+.{LEFT_PANEL_CLASS} .widget-html-content {{ white-space: normal; overflow-wrap: break-word; }}
+.{LEFT_PANEL_CLASS} .jupyter-widgets-error-widget {{ height: auto !important; width: auto !important; max-width: 100%; }}
+.{LEFT_PANEL_CLASS} .jupyter-widgets-error-widget pre,
 .{LEFT_PANEL_CLASS} .jupyter-widgets.widget-error,
 .{LEFT_PANEL_CLASS} .jp-RenderedText pre,
-.{LEFT_PANEL_CLASS} .output_subarea pre {{ white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }}
+.{LEFT_PANEL_CLASS} .output_subarea pre {{ white-space: pre-wrap; overflow-wrap: break-word; max-width: 100%; }}
 </style>"""
 
 
