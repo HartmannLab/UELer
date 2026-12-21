@@ -1089,6 +1089,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="FlowSOM: unsupervised clustering">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#correct-batches-before-clustering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Correct batches before clustering
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1612,6 +1629,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="FlowSOM: unsupervised clustering">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#correct-batches-before-clustering" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Correct batches before clustering
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1760,6 +1794,18 @@ this plugin raises "pyFlowSOM is required to run the FlowSOM plugin" when you cl
 Install it with <code>pip install --no-deps pyFlowSOM</code>: without <code>--no-deps</code>, pip downgrades numpy to 1.x, because pyFlowSOM's metadata asks for it, which breaks other packages. pyFlowSOM itself runs on numpy 2.</p>
 </div>
 <p>To cluster <strong>pixels</strong> rather than cells, without a segmentation, see <a href="../pixel-clustering/">Pixel Annotations and Pixel Clustering</a>.</p>
+<h3 id="correct-batches-before-clustering">Correct batches before clustering<a class="headerlink" href="#correct-batches-before-clustering" title="Permanent link">&para;</a></h3>
+<p>When the cells come from several slides, runs or patients, a marker can read brighter in one batch than in another for technical reasons, and FlowSOM then splits cells by batch instead of by type. <strong>Correct batches (ComBat)</strong> removes such differences. It is set up with the dataset, under <strong>Advanced Settings → Data mapping</strong>, and offered once as the optional <strong>Batches</strong> step of the <a href="../setup-dialog/">setup dialog</a>:</p>
+<ol>
+<li>Choose the <strong>Batch key:</strong>, the cell-table column that names each cell's batch (for example the slide). It starts empty and is never guessed.</li>
+<li>Open <strong>Correct batches (ComBat)</strong> below it. <strong>Markers:</strong> lists the numeric columns and starts with the ones named like an image channel; Ctrl/Cmd-click to change the choice.</li>
+<li>Tick <strong>arcsinh(x / cofactor) first</strong> if the values are raw intensities. ComBat works best on roughly bell-shaped values, and <code>arcsinh(x / 5)</code> is the usual transform for them; leave it off for values that are already transformed or normalised.</li>
+<li>Click <strong>Correct batches</strong>.</li>
+</ol>
+<p>Each marker gets a corrected copy named <code>&lt;marker&gt;_combat</code> (on the arcsinh scale if you ticked it), and the raw columns stay. They are ordinary cell-table columns, so FlowSOM's <strong>Channels:</strong>, the heatmap, the scatter plot and the histogram all offer them. They belong to the session: after a restart the key and the choices are restored, and one click corrects again. <strong>Replace existing _combat columns</strong> allows correcting again with other settings. From a notebook:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">ueler</span><span class="o">.</span><span class="n">correct_batches</span><span class="p">(</span><span class="n">viewer</span><span class="p">,</span> <span class="p">[</span><span class="s2">"CD3"</span><span class="p">,</span> <span class="s2">"CD20"</span><span class="p">,</span> <span class="s2">"PanCK"</span><span class="p">],</span> <span class="s2">"slide"</span><span class="p">,</span> <span class="n">arcsinh_cofactor</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+</code></pre></div>
+<p>ComBat (Johnson et al., <em>Biostatistics</em> 2007) estimates a shift and a scale for each marker in each batch, and pulls each batch's estimates towards their average over markers, so a small batch is not over-corrected. UELer's version gives the same values as <code>scanpy.pp.combat</code>. There is no ground truth for batch correction, and ComBat assumes that every batch holds a similar mix of cells: if one slide really has more T cells, part of that difference is removed too. Compare the clusters on raw and corrected channels, for example with the heatmap, before relying on either. Every batch needs at least two cells, and cells with a missing value get no corrected value.</p>
 <hr />
 <h2 id="heatmap-meta-clusters-and-colors">Heatmap: meta-clusters and colors<a class="headerlink" href="#heatmap-meta-clusters-and-colors" title="Permanent link">&para;</a></h2>
 <p>The <strong>Heatmap</strong> plugin shows a marker × cluster heatmap of z-scored median expression, with a

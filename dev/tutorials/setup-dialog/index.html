@@ -1636,6 +1636,11 @@
 <td>a cell table is loaded</td>
 <td><strong>X key:</strong>, <strong>Y key:</strong>, <strong>Label key:</strong>, <strong>Fov key:</strong></td>
 </tr>
+<tr>
+<td><strong>Batches (optional)</strong></td>
+<td>a cell table is loaded</td>
+<td><strong>Batch key:</strong> and <strong>Correct batches</strong> (see <a href="../clustering-annotation/#correct-batches-before-clustering">Correct batches before clustering</a>); leave the key empty to skip</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Next</strong> moves on, <strong>Back</strong> returns, and the last step's button reads <strong>Done</strong>. <strong>Skip setup</strong> dismisses the whole dialog, not just the step you are on.</p>
@@ -1663,7 +1668,7 @@
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">load_cell_table</span><span class="p">(</span><span class="n">viewer</span><span class="p">,</span> <span class="n">cell_table</span><span class="o">=</span><span class="n">table</span><span class="p">)</span>                           <span class="c1"># asks: the four columns only</span>
 </code></pre></div>
 <p>Loading the table later in the same notebook asks only about the new columns instead of repeating the whole wizard. Closing counts as answered whether you pressed <strong>Done</strong> or <strong>Skip setup</strong> — a question you deliberately dismissed should not come back on every load.</p>
-<p><strong>To see the dialog again</strong>, delete <code>setup_dialog.json</code> from the dataset's <code>.UELer</code> folder and reload. You rarely need to: every field it asks for stays editable under <strong>Advanced Settings</strong> for the life of the session.</p>
+<p><strong>To see the dialog again</strong>, click <strong>Run setup again</strong> at the top of <strong>Advanced Settings → Data mapping</strong>. It opens every step that applies to the dataset, answered or not, which is the way back to a setting you skipped or only need later, such as the batch key. Every field it asks for also stays editable under <strong>Advanced Settings</strong> for the life of the session.</p>
 <div class="admonition note">
 <p class="admonition-title">A read-only settings folder costs you a repeated dialog, not a failed session</p>
 <p>If UELer cannot write the record — a dataset folder you only have read access to — the dialog simply asks again next time. Nothing else is affected.</p>
@@ -1672,7 +1677,7 @@
 <h2 id="where-these-settings-live-afterwards">Where these settings live afterwards<a class="headerlink" href="#where-these-settings-live-afterwards" title="Permanent link">&para;</a></h2>
 <p>Everything above is in the left panel, in the <strong>Advanced Settings</strong> accordion, split across two tabs:</p>
 <ul>
-<li><strong>Data mapping</strong> — the five key fields.</li>
+<li><strong>Data mapping</strong> — the five key fields, the optional <strong>Batch key:</strong> and the <strong>Correct batches (ComBat)</strong> section.</li>
 <li><strong>Advanced Settings</strong> — in its <strong>Display and performance</strong> section: <strong>Cache Size:</strong>, <strong>Pixel Size (nm):</strong>, <strong>Downsample</strong>.</li>
 </ul>
 <p>See <a href="../user-interface/#advanced-settings">User Interface</a> for the control-by-control map, and <a href="../display-settings/">Display Settings</a> for the reasoning behind each value.</p>
