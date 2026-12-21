@@ -27,7 +27,9 @@ Thumbs.db
 
 # Project-specific
 dev_note/github_issues.md
-.binder/
+# `.binder/` is tracked: Binder builds the demo from it. Its constraints file is
+# a .txt, so it needs an exception from the `*.txt` rule above.
+!.binder/constraints.txt
 # `.github/` used to be ignored wholesale, which made CI impossible to add: a
 # workflow file that git cannot see never reaches GitHub and never runs. That is
 # also why `.github/workflows/docs.yml` is in the repository only because someone

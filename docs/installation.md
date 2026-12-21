@@ -51,48 +51,34 @@ To upgrade later, run `pip install --upgrade ueler-viewer`.
 
 ### Pre-releases (TestPyPI)
 
-Use this only if you want to try a version that is not released yet. TestPyPI does not mirror UELer's
-runtime dependencies, so the install needs a second index to resolve them — keep the command on one
-line:
+Use this only if you want to try a version that is not released yet. Install it in two steps: UELer alone from TestPyPI, then its dependencies from PyPI.
 
 ```shell
-pip install --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ ueler-viewer
+pip install --pre --no-deps --index-url https://test.pypi.org/simple/ ueler-viewer
+pip install ueler-viewer
 ```
 
-`--pre` is what allows pip to pick a pre-release version; without it, the resolver ignores every `alpha`, `beta` and `rc`. The extras work the same way:
+`--pre` is what allows pip to pick a pre-release version; without it, the resolver ignores every `alpha`, `beta` and `rc`. `--no-deps` keeps the first command from looking for dependencies on TestPyPI. The second command finds the pre-release already installed, keeps it, and installs what it needs from PyPI only. Extras go on the second command:
 
 ```shell
 # adds ark-analysis (pinned) for ark-based workflows
-pip install --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "ueler-viewer[ark]"
+pip install "ueler-viewer[ark]"
 # adds the mkdocs toolchain for building these docs
-pip install --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "ueler-viewer[docs]"
+pip install "ueler-viewer[docs]"
 ```
 
-To pin one specific preview, append the version — note that PEP 440 normalises the tag spelling, so
-`v0.6.0-rc1` is installed as `0.6.0rc1`:
+To pin one specific preview, append the version to the first command — note that PEP 440 normalises the tag spelling, so `v0.6.0-rc1` is installed as `0.6.0rc1`:
 
 ```shell
-pip install --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ ueler-viewer==0.6.0rc1
+pip install --pre --no-deps --index-url https://test.pypi.org/simple/ ueler-viewer==0.6.0rc1
+pip install ueler-viewer
 ```
 
-To upgrade later, add `--upgrade` to the same command. To go back to the stable channel, uninstall
-first (`pip uninstall ueler-viewer`), then run the plain `pip install ueler-viewer` — a plain
-`--upgrade` will not downgrade you from a newer pre-release to an older stable release.
+To upgrade later, add `--upgrade` to the first command and run the second again. To go back to the stable channel, uninstall first (`pip uninstall ueler-viewer`), then run the plain `pip install ueler-viewer` — a plain `--upgrade` will not downgrade you from a newer pre-release to an older stable release.
 
-!!! warning "`No matching distribution found for scikit-image>=0.19`"
+!!! danger "Do not merge TestPyPI and PyPI into one command"
 
-    Specific to the TestPyPI command. It means the resolver only consulted TestPyPI, which hosts an
-    empty `scikit-image` project, so it found no candidates for the first dependency in the list. Two
-    causes:
-
-    - **`--extra-index-url https://pypi.org/simple/` is missing.** It is what allows the
-      dependencies to come from real PyPI, and it is easily lost when a multi-line command is pasted.
-    - **You are using `uv`.** Its default `--index-strategy first-index` stops at the first index
-      that lists a package at all and never falls back to PyPI:
-
-      ```shell
-      uv pip install --prerelease=allow --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-best-match ueler-viewer
-      ```
+    A one-line install with `--index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/` lets pip take each *dependency* from whichever index offers the higher version number. Anyone can upload any version of any project name to TestPyPI, so that command can install an unofficial build of a dependency, or a malicious one. The same holds for `uv` with `--index-strategy unsafe-best-match`. With `uv`, use the two steps above: `uv pip install --prerelease=allow --no-deps --index-url https://test.pypi.org/simple/ ueler-viewer`, then `uv pip install ueler-viewer`.
 
 !!! warning "Upgrading from a release installed as `ueler`"
 

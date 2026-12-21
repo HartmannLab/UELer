@@ -128,7 +128,8 @@ The loop back to a new `rc` is the whole point: after the final candidate, nothi
 Run Procedure A with an `rc` version: `v0.6.0-rc1`. Confirm it appears on TestPyPI, and ideally install it and run the notebook:
 
 ```bash
-pip install --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ ueler-viewer==0.6.0rc1
+pip install --pre --no-deps --index-url https://test.pypi.org/simple/ ueler-viewer==0.6.0rc1
+pip install ueler-viewer   # dependencies from PyPI only; see docs/installation.md
 ```
 
 An `alpha` does **not** count as a candidate. Only `rc` does.

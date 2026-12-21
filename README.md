@@ -34,22 +34,18 @@ import ueler
 
 #### Pre-releases (TestPyPI)
 
-Every release also goes to **TestPyPI**, and pre-releases (`alpha`, `beta`, `rc`) go there *only* — so use this if you want a preview of a version that is not out yet. Keep the command on one line: `--extra-index-url` is required, because TestPyPI does not mirror UELer's runtime dependencies, and `--pre` is what lets pip pick a pre-release at all.
+Every release also goes to **TestPyPI**, and pre-releases (`alpha`, `beta`, `rc`) go there *only* — so use this if you want a preview of a version that is not out yet. Install it in two steps: UELer alone from TestPyPI, then its dependencies from PyPI.
 
 ```shell
-pip install --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ ueler-viewer
+pip install --pre --no-deps --index-url https://test.pypi.org/simple/ ueler-viewer
+pip install ueler-viewer
 ```
 
-Extras work the same way — `"ueler-viewer[ark]"`, `"ueler-viewer[docs]"` — and appending `==0.6.0rc1` pins one specific preview. Full details, including how to get back to the stable channel: [the installation page](https://hartmannlab.github.io/UELer/installation/).
+The second command keeps the pre-release just installed and only adds what it needs, from PyPI. Do not merge the two indexes into one command (`--index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/`): pip then takes each dependency from whichever index offers the higher version number, and anyone can upload any version of any project name to TestPyPI. Extras go on the second command — `pip install "ueler-viewer[ark]"` — and appending `==0.6.0rc1` to the first one pins one specific preview. Full details, including how to get back to the stable channel: [the installation page](https://hartmannlab.github.io/UELer/installation/).
 
 #### If the install fails
 
-- **`No matching distribution found for scikit-image>=0.19`** (or for any other dependency) — specific to the TestPyPI command: the resolver is only seeing TestPyPI, which hosts an empty `scikit-image` project. Keep the command on **one line**: the `--extra-index-url https://pypi.org/simple/` part is what lets the dependencies come from real PyPI, and it is easy to lose when a multi-line command is pasted.
-- **Installing with `uv`** — uv's default `--index-strategy first-index` stops at the first index that lists a package at all, so it never falls back to PyPI for the dependencies. It needs an extra flag:
-
-  ```shell
-  uv pip install --prerelease=allow --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ --index-strategy unsafe-best-match ueler-viewer
-  ```
+- **Installing with `uv`** — the same two steps work: `uv pip install --prerelease=allow --no-deps --index-url https://test.pypi.org/simple/ ueler-viewer`, then `uv pip install ueler-viewer`. Avoid `--index-strategy unsafe-best-match`, which has the same exposure as the merged indexes above.
 - **You installed an earlier release under the old `ueler` distribution name** — run `pip uninstall ueler` first. Both distributions install the same `ueler/` package, and pip does not know they are the same project, so having both leaves two installs fighting over the same files.
 
 ### Option B — install from source (for development)
@@ -81,7 +77,8 @@ pip install --upgrade ueler-viewer
 ```
 If you installed a pre-release from TestPyPI:
 ```shell
-pip install --upgrade --pre --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ ueler-viewer
+pip install --upgrade --pre --no-deps --index-url https://test.pypi.org/simple/ ueler-viewer
+pip install ueler-viewer
 ```
 Coming from a release installed as `ueler` rather than `ueler-viewer`? Run `pip uninstall ueler` first — see [If the install fails](#if-the-install-fails).
 If you installed from source, pull the latest commits in your UELer directory. Re-run the install only when the dependencies changed — an editable install picks up code changes on its own:
@@ -155,9 +152,12 @@ The GUI can be split into four main regions (wide plugins toggle the optional fo
 For more details, see the [user guide](https://hartmannlab.github.io/UELer/latest/tutorials/user-interface).
 
 ## New Update  
-### **UELer v0.6.3-alpha1 Summary**
+### **UELer v0.6.3-alpha2 Summary**
 
 - **Batch correction for pooled cell tables.** Set **Batch key:** in **Advanced Settings → Data mapping** to the column that says which slide, run or patient a cell came from, then **Correct batches (ComBat)** writes corrected `<marker>_combat` columns beside the raw ones, for FlowSOM, the heatmap and the plots. It is also an optional step of the setup dialog, and `ueler.correct_batches(...)` in the notebook. **Run setup again** at the top of Data mapping brings the setup dialog back at any time; see [Correct batches before clustering](https://hartmannlab.github.io/UELer/latest/tutorials/clustering-annotation#correct-batches-before-clustering).
+
+- **Pre-releases install only UELer from TestPyPI.** The documented command now installs UELer alone from TestPyPI and its dependencies from PyPI, so an unofficial dependency on TestPyPI can no longer be picked up.
+- **Messages are no longer cut off.** The left panel scrolls and wraps long text instead of clipping it, BioImage Archive network failures stop with one readable line saying what failed and why, and the Binder demo installs pinned, tested versions.
 
 _Earlier changes (v0.6.2 and before) are in the [update log](https://github.com/HartmannLab/UELer/blob/main/doc/log.md)._
 

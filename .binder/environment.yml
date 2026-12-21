@@ -2,8 +2,9 @@
 #
 # Kept intentionally minimal: this only provisions Python + a couple of binary
 # system libraries. All UELer runtime dependencies are installed from
-# pyproject.toml by `.binder/postBuild` (`pip install .`), so pyproject stays the
-# single source of truth and the Binder env never drifts from the package.
+# pyproject.toml by `.binder/postBuild`, pinned by `.binder/constraints.txt`
+# (regenerated with tools/binder_constraints.py), so pyproject stays the single
+# source of truth and every Binder build installs the versions that were tested.
 #
 # NOTE: verify this builds on mybinder.org before retiring the `binder-app`
 # branch, then point the Binder badge at `main` + `script/run_ueler_binder.ipynb`.

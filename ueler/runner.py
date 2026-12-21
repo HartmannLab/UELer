@@ -309,12 +309,15 @@ def run_viewer_bia(
 
 		data_source_factory = _BIADataSource
 
-	data_source = data_source_factory(
-		source,
-		cache_dir=str(workspace / "cache"),
-		descriptor=descriptor_obj,
-		max_download_bytes=max_download_bytes,
-	)
+	from .bia_loader import bia_network_errors
+
+	with bia_network_errors(f"opening the study {source!r}"):
+		data_source = data_source_factory(
+			source,
+			cache_dir=str(workspace / "cache"),
+			descriptor=descriptor_obj,
+			max_download_bytes=max_download_bytes,
+		)
 
 	factory: _ViewerFactory = viewer_factory or _load_viewer_factory()
 	viewer: "ImageMaskViewer" = factory(
@@ -326,7 +329,8 @@ def run_viewer_bia(
 	if cell_table:
 		# Attach before the display / after_all_plugins_loaded tail so the plugins
 		# are built once, against a viewer that already has cell data.
-		_attach_bia_cell_table(viewer, data_source, fovs=cell_table_fovs, force=False)
+		with bia_network_errors("loading its cell table"):
+			_attach_bia_cell_table(viewer, data_source, fovs=cell_table_fovs, force=False)
 
 	_finalise_viewer(
 		viewer,
@@ -743,8 +747,11 @@ def load_bia_cell_table(
 	if viewer is None:
 		raise ValueError("viewer must be provided")
 
+	from .bia_loader import bia_network_errors
+
 	data_source = _bia_data_source(viewer)
-	_attach_bia_cell_table(viewer, data_source, fovs=fovs, force=force)
+	with bia_network_errors("loading the study's cell table"):
+		_attach_bia_cell_table(viewer, data_source, fovs=fovs, force=force)
 	_refresh_viewer_state(viewer)
 
 	if auto_display:

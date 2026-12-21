@@ -7,6 +7,12 @@
 #
 # The optional `[ark]` extra (ark-analysis) is intentionally omitted: it is not
 # imported by the viewer, and pulling it makes the Binder build far heavier.
+#
+# The dependencies are pinned by .binder/constraints.txt to the versions the test
+# suite passes with (regenerate it with tools/binder_constraints.py): unpinned,
+# every build took whatever was newest that day, and a widget front end moving
+# ahead of the others shows an error box in the left panel instead of a control.
+# Only PyPI is consulted.
 set -euo pipefail
 
-pip install .
+pip install --index-url https://pypi.org/simple/ -c .binder/constraints.txt .

@@ -36,7 +36,7 @@ __all__ = [
 	"load_bia_cell_table",
 ]
 
-__version__ = "0.6.3a1"
+__version__ = "0.6.3a2"
 
 
 def __getattr__(name: str) -> Any:

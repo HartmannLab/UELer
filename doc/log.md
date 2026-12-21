@@ -1,3 +1,16 @@
+### v0.6.3-alpha2
+**Pre-release installs take only UELer from TestPyPI**
+
+- **The documented TestPyPI command could install unofficial dependencies.** `--index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/` merges the two indexes, and pip takes each dependency from whichever offers the higher version; anyone can upload any version of any name to TestPyPI. A development environment installed that way held `python-dateutil` 3.9.0 and `pooch` 1.9.0.post12, neither published on PyPI (both checked file by file: benign, but unofficial). `uv`'s `--index-strategy unsafe-best-match` has the same exposure.
+- **Two steps instead** (`README.md`, `docs/installation.md`, `dev_note/release_procedure.md`): `pip install --pre --no-deps --index-url https://test.pypi.org/simple/ ueler-viewer`, then `pip install ueler-viewer`, which keeps the installed pre-release and fills in its dependencies from PyPI alone (checked in a clean environment). Extras go on the second command. The installation page warns against the merged form; the troubleshooting note for the `scikit-image` resolver error, which only the merged form needed, is gone.
+
+**Messages are no longer cut off: the left panel scrolls and wraps, BIA network failures are one line, Binder installs pinned versions**
+
+- **The left panel clipped what did not fit** (`ueler/viewer/ui_components.py`): the 350 px column and its upper section used `overflow_x='hidden'`, so a long status line, a wide table or the front end's error box for a widget that failed to render lost its end with no way to read it. `build_left_panel` now builds the column with `overflow_x='auto'`, tags it `ueler-left-panel`, and mounts a small stylesheet that makes text in it wrap (`overflow-wrap: anywhere`, `pre-wrap` for preformatted error text); what cannot wrap scrolls.
+- **BIA network failures are one readable line** (`ueler/bia_loader.py`): `bia_network_errors(action)` turns a failure anywhere in the exception's cause chain (refused, timed out, host not resolved, HTTP status) into `BIAConnectionError`, a `ConnectionError` whose message says what was being done and why it failed; the original is kept in `.original`, and its traceback is not chained. `run_viewer_bia` (opening the study, its cell table) and `load_bia_cell_table` use it. Other errors pass through unchanged.
+- **Binder installs pinned versions from PyPI only** (`.binder/postBuild`): `pip install --index-url https://pypi.org/simple/ -c .binder/constraints.txt .`, so a build no longer takes whatever is newest that day, which is how a widget front end can fall out of step and show an error box instead of a control. New `tools/binder_constraints.py` writes the constraints from the tested environment's dependency closure (without the Jupyter server/Lab/kernel packages Binder brings), with `--verify-pypi` refusing a pin PyPI does not serve and `--check` reporting a stale file.
+- Tests: `tests/test_truncation_safeguards.py` (12). Docs: `faq.md` (BIA errors), packaging notes. Plan and record: `dev_note/issue_tracking/truncated_error_safeguards.md`.
+
 ### v0.6.3-alpha1
 **Run setup again, in Advanced Settings → Data mapping**
 

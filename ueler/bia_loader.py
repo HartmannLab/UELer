@@ -31,12 +31,14 @@ are required — no S3 / OME-Zarr stack.
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import fnmatch
 import hashlib
 import logging
 import os
 import re
+import socket
 import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -69,6 +71,65 @@ MAX_OME_CACHE_BYTES = 2 * 1024 * 1024 * 1024  # 2 GiB
 # ---------------------------------------------------------------------------
 # HTTP helpers
 # ---------------------------------------------------------------------------
+class BIAConnectionError(ConnectionError):
+    """The BioImage Archive could not be reached. The message is one line: what was being done, and why it failed.
+
+    ``original`` holds the exception it replaces, for debugging; the traceback
+    of that exception is not chained, because a page of ``urllib3`` frames hides
+    the one line a user needs.
+    """
+
+    def __init__(self, message: str, original: Optional[BaseException] = None):
+        super().__init__(message)
+        self.original = original
+
+
+def _network_reason(exc: BaseException) -> Optional[str]:
+    """Why *exc* (or an exception it was raised from) is a network failure, in a few words; else ``None``."""
+    seen = set()
+    current: Optional[BaseException] = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        name = type(current).__name__
+        text = str(current).lower()
+        status = getattr(getattr(current, "response", None), "status_code", None) or getattr(current, "status", None)
+        if name in ("HTTPError", "ClientResponseError") and isinstance(status, int):
+            if status == 404:
+                return "the server answered HTTP 404 (not found: check the accession or URL)"
+            return f"the server answered HTTP {status}"
+        if isinstance(current, socket.gaierror) or name == "NameResolutionError" or "name resolution" in text or "nodename nor servname" in text:
+            return "the host name could not be resolved (no network, or DNS blocked)"
+        if isinstance(current, ConnectionRefusedError) or "connection refused" in text:
+            return "the connection was refused"
+        if isinstance(current, (TimeoutError, socket.timeout)) or name in ("Timeout", "ReadTimeout", "ConnectTimeout", "ServerTimeoutError") or "timed out" in text:
+            return "the connection timed out"
+        if isinstance(current, ConnectionError) or name in (
+            "ConnectionError", "ClientConnectorError", "ClientConnectionError", "ClientOSError", "ProxyError", "SSLError", "URLError",
+        ):
+            detail = str(current).splitlines()[0][:120] if str(current) else name
+            return f"the connection failed ({detail})"
+        current = current.__cause__ or current.__context__
+    return None
+
+
+@contextlib.contextmanager
+def bia_network_errors(action: str):
+    """Re-raise network failures inside the block as one-line :class:`BIAConnectionError`; anything else passes through."""
+    try:
+        yield
+    except BIAConnectionError:
+        raise
+    except Exception as exc:
+        reason = _network_reason(exc)
+        if reason is None:
+            raise
+        raise BIAConnectionError(
+            f"Could not reach the BioImage Archive while {action}: {reason}. "
+            "Check this machine's network (a proxy or firewall may block ebi.ac.uk), or try again later.",
+            original=exc,
+        ) from None
+
+
 def _ensure_requests():
     try:
         import requests  # type: ignore

@@ -180,6 +180,34 @@ def build_selector_stepper(selector):
     return previous_button, next_button
 
 
+#: Class of the left control column, for :data:`_LEFT_PANEL_STYLE`.
+LEFT_PANEL_CLASS = "ueler-left-panel"
+
+#: The 350 px column holds tables, status lines and, when a widget fails to
+#: render, the front end's error box. Clipped at the column's edge, such text
+#: lost its end with no way to read it; it now wraps, and what cannot wrap
+#: scrolls (the column scrolls sideways instead of hiding the overflow).
+_LEFT_PANEL_STYLE = f"""<style>
+.{LEFT_PANEL_CLASS} .widget-html-content {{ white-space: normal; overflow-wrap: anywhere; }}
+.{LEFT_PANEL_CLASS} .jupyter-widgets.widget-error,
+.{LEFT_PANEL_CLASS} .jp-RenderedText pre,
+.{LEFT_PANEL_CLASS} .output_subarea pre {{ white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }}
+</style>"""
+
+
+def build_left_panel(children, width="350px"):
+    """The left control column: scrolls both ways rather than clipping, and wraps long text."""
+    style = HTML(value=_LEFT_PANEL_STYLE, layout=Layout(display="none"))
+    panel = VBox(
+        [*children, style],
+        layout=Layout(width=width, overflow_x='auto', overflow_y='auto', gap='10px'),
+    )
+    add_class = getattr(panel, 'add_class', None)
+    if callable(add_class):
+        add_class(LEFT_PANEL_CLASS)
+    return panel
+
+
 def _bounded_panel_layout(**overrides):
     """Return a width-constrained layout that avoids edge overflow in panels."""
     props = {
@@ -450,7 +478,8 @@ def display_ui(viewer):
             control_panel_stack,
             VBox([viewer.ui_component.advanced_settings_accordion]),
         ],
-        layout=_bounded_panel_layout(overflow_x='hidden')
+        # Wider content scrolls with the column instead of being cut off.
+        layout=_bounded_panel_layout(overflow_x='auto')
     )
 
     left_panel_children = [top_part_widgets]
@@ -458,10 +487,7 @@ def display_ui(viewer):
         HBox([HTML(value="Status:"), viewer.ui_component.status_bar])
     )
 
-    left_panel = VBox(
-        left_panel_children,
-        layout=Layout(width='350px', overflow_x='hidden', overflow_y='auto', gap='10px')
-    )
+    left_panel = build_left_panel(left_panel_children)
 
     # Lasso Select lives at the top of the middle (viewer) panel so it reads
     # as a control that acts on the image, not a stray left-panel button (#111).

@@ -108,6 +108,8 @@ and the job runner are importable without a live viewer, which is what makes exp
 - **CI paid for itself on its first run** (2026-08-10): 3.10, 3.11 and `package` green, and the non-blocking 3.12 leg surfaced 19 errors that were a live pandas bug rather than a 3.12 one — mask painting was broken for any AnnData-derived `category` identifier column on *current* pandas too. Suite now **922 tests, 0 skips**.
 - **Gate D is under way.** The TestPyPI rehearsal is done — `v0.5.0-alpha2` published `ueler-viewer 0.5.0a2` there from a tag push on 2026-08-19, claiming the project name on that index, and `0.5.0rc1` followed. What remains before a stable tag is the **PyPI** Trusted Publisher and the `pypi` environment reviewer, neither of which exists yet; see the open items below.
 
+- **Binder installs pinned versions from PyPI only.** `.binder/postBuild` runs `pip install --index-url https://pypi.org/simple/ -c .binder/constraints.txt .`. The constraints are the runtime dependency closure of the tested Python 3.10 environment, without the Jupyter server/Lab/kernel packages Binder installs itself, written by `python tools/binder_constraints.py --verify-pypi`, which refuses a pin PyPI does not serve; `--check` reports a stale file.
+
 ### Continuous integration
 
 `.github/workflows/tests.yml` runs on pushes to `main` / `develop` / `nightly` /

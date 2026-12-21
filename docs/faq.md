@@ -83,6 +83,8 @@ ueler.load_bia_cell_table(viewer)
 
 Only the channels you open are streamed/cached; here each FOV is a `<FOV>.zip` read per member over HTTP ranges (`fov_container`). The `cell_table` key points at the study's cell table. This study publishes it as both `.csv` and `.parquet`; the Parquet one is used above and is read column by column over range requests without being downloaded, so no `fovs=` is needed. For a `.csv` table, `fovs=` restricts it to the FOVs you name, filtered while the file streams so a 361 MB table never has to be held whole. See `script/run_ueler_BIA.ipynb` for more examples.
 
+If the archive cannot be reached, `run_viewer_bia` and `load_bia_cell_table` stop with a one-line `BIAConnectionError` saying what they were doing and why it failed (connection refused, timed out, host name not resolved, or the HTTP status), instead of a page of network-library traceback. It is a `ConnectionError`, and the underlying exception is in its `original` attribute. A refused connection on a shared host such as Binder usually means the host blocks outgoing traffic to `ebi.ac.uk`; try again later or elsewhere.
+
 ---
 
 ## Installation
