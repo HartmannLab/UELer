@@ -200,7 +200,9 @@ def build_left_panel(children, width="350px"):
     style = HTML(value=_LEFT_PANEL_STYLE, layout=Layout(display="none"))
     panel = VBox(
         [*children, style],
-        layout=Layout(width=width, overflow_x='auto', overflow_y='auto', gap='10px'),
+        # ``overflow``, not ``overflow_x``/``overflow_y``: ipywidgets 8 dropped those two
+        # traits and ignores them with only a deprecation warning (as it does ``gap``).
+        layout=Layout(width=width, overflow='auto'),
     )
     add_class = getattr(panel, 'add_class', None)
     if callable(add_class):
@@ -479,7 +481,7 @@ def display_ui(viewer):
             VBox([viewer.ui_component.advanced_settings_accordion]),
         ],
         # Wider content scrolls with the column instead of being cut off.
-        layout=_bounded_panel_layout(overflow_x='auto')
+        layout=_bounded_panel_layout(overflow='auto')
     )
 
     left_panel_children = [top_part_widgets]

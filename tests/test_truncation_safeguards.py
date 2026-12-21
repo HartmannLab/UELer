@@ -20,7 +20,7 @@ class LeftPanelTests(unittest.TestCase):
         from ueler.viewer import ui_components as uc
 
         panel = uc.build_left_panel([uc.HTML(value="x")])
-        self.assertEqual(panel.layout.overflow_x, "auto")
+        self.assertEqual(panel.layout.overflow, "auto")
         self.assertEqual(panel.layout.width, "350px")
         if callable(getattr(panel, "add_class", None)):  # the test stand-in widgets have no classes
             self.assertIn(uc.LEFT_PANEL_CLASS, panel._dom_classes)
@@ -32,6 +32,15 @@ class LeftPanelTests(unittest.TestCase):
         source = (ROOT / "ueler/viewer/ui_components.py").read_text()
         display_ui = source[source.index("def display_ui"):source.index("    left_panel = build_left_panel")]
         self.assertNotIn("overflow_x='hidden'", display_ui)
+
+    def test_left_panel_layouts_use_traits_ipywidgets_8_has(self):
+        # ipywidgets 8 has no ``overflow_x``/``overflow_y`` and drops them silently; the
+        # test stand-in widgets accept anything, so check the source instead.
+        source = (ROOT / "ueler/viewer/ui_components.py").read_text()
+        builder = source[source.index("def build_left_panel"):source.index("def _bounded_panel_layout")]
+        display_ui = source[source.index("def display_ui"):source.index("    left_panel = build_left_panel")]
+        for block in (builder, display_ui[display_ui.index("top_part_widgets"):]):
+            self.assertNotRegex(block, r"overflow_[xy]\s*=")
 
 
 class NetworkReasonTests(unittest.TestCase):

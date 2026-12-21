@@ -1,4 +1,8 @@
 ### v0.6.3-alpha2
+**The left panel's scrolling now takes effect under ipywidgets 8**
+
+- **`overflow_x='auto'` did nothing** (`ueler/viewer/ui_components.py`): ipywidgets 8 has no `overflow_x`/`overflow_y` (nor `gap`) on `Layout` and drops them with only a `DeprecationWarning`, so the scrolling added in "Messages are no longer cut off" below never reached the page; the wrapping stylesheet did. The column and its upper section now set `overflow='auto'`, and `gap` is gone from the column (it was ignored before too). The earlier test passed because the suite's stand-in widgets accept any argument; a new test checks the left panel's source for `overflow_x`/`overflow_y`, and the change was checked against real ipywidgets with deprecation warnings raised as errors. 17 other `overflow_x`/`overflow_y` uses elsewhere in `ueler/` are equally ignored and are left for a separate change.
+
 **Pre-release installs take only UELer from TestPyPI**
 
 - **The documented TestPyPI command could install unofficial dependencies.** `--index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/` merges the two indexes, and pip takes each dependency from whichever offers the higher version; anyone can upload any version of any name to TestPyPI. A development environment installed that way held `python-dateutil` 3.9.0 and `pooch` 1.9.0.post12, neither published on PyPI (both checked file by file: benign, but unofficial). `uv`'s `--index-strategy unsafe-best-match` has the same exposure.
