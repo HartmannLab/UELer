@@ -156,7 +156,7 @@ The GUI can be split into four main regions (wide plugins toggle the optional fo
 For more details, see the [user guide](https://hartmannlab.github.io/UELer/latest/tutorials/user-interface).
 
 ## New Update  
-### **UELer v0.6.3-alpha2 Summary**
+### **UELer v0.6.3-alpha3 Summary**
 
 - **Batch correction for pooled cell tables.** Set **Batch key:** in **Advanced Settings → Data mapping** to the column that says which slide, run or patient a cell came from, then **Correct batches (ComBat)** writes corrected `<marker>_combat` columns beside the raw ones, for FlowSOM, the heatmap and the plots. It is also an optional step of the setup dialog, and `ueler.correct_batches(...)` in the notebook. **Run setup again** at the top of Data mapping brings the setup dialog back at any time; see [Correct batches before clustering](https://hartmannlab.github.io/UELer/latest/tutorials/clustering-annotation#correct-batches-before-clustering).
 
