@@ -37,6 +37,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+#: ``--progress`` file: one JSON line when a step starts and when it ends, so a
+#: run killed for memory or time (``scale.py``) still shows where it stopped.
+_PROGRESS = None
+
+
+def progress(event, name, **fields):
+    if _PROGRESS is None:
+        return
+    with open(_PROGRESS, "a") as fh:
+        fh.write(json.dumps({"event": event, "step": name, "t": round(time.time(), 3), **fields}) + "\n")
+
+
 #: Scenario keys, in the order they run.
 SCENARIOS = ("load_table", "show_viewer", "lasso_select", "gallery_20", "gallery_100", "write_back")
 
@@ -47,6 +59,7 @@ def _scenario(s, name, results, action):
     from run import rss_mb
 
     rec = {"rss_mb_before": rss_mb()}
+    progress("start", name)
     try:
         with s.measure(rec):
             t = time.perf_counter()
@@ -62,6 +75,7 @@ def _scenario(s, name, results, action):
         rec = {"status": "error", "error": f"{type(exc).__name__}: {exc}", "traceback": traceback.format_exc(limit=6)}
     rec["rss_mb_after"] = rss_mb()
     results[name] = rec
+    progress("end", name, status=rec["status"], wall_ms=rec.get("wall_ms"))
     return rec
 
 
@@ -137,7 +151,10 @@ def main(argv=None):
     p.add_argument("--ueler-src", help="import ueler from this checkout instead of this repository")
     p.add_argument("--ueler-ref", help="label for --ueler-src in the report")
     p.add_argument("--dpr", type=float, default=1.0)
+    p.add_argument("--progress", help="append one JSON line per step start/end here (used by scale.py)")
     a = p.parse_args(argv)
+    global _PROGRESS
+    _PROGRESS = a.progress
 
     import run  # puts this repository on sys.path
 
@@ -154,7 +171,9 @@ def main(argv=None):
 
     with tempfile.TemporaryDirectory() as settings, tempfile.TemporaryDirectory() as scratch:
         rss0 = run.rss_mb()
+        progress("start", "construct")
         s = run.Session(str(images), masks=masks, settings=settings, dpr=a.dpr)
+        progress("end", "construct", status="ok", wall_ms=round(s.construct_ms, 1))
         scenarios = run_cell_scenarios(s, table_path, scratch)
         result = {
             "dataset_label": a.label or data.name,

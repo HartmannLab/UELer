@@ -134,3 +134,15 @@ python tools/benchmark/compare.py --suite cells --data /tmp/ueler_bench/S /tmp/u
 ### Older versions: `compat.py`
 
 The scenarios call `compat.py`, one function per user action, never the viewer's internals directly. Everything that differs between versions belongs there, so the scenarios stay the same for every commit `compare.py` extracts. Each function goes through the entry point the viewer itself uses: the lasso tool's callback, the gallery's selection setter, a mask checkbox. A version that cannot do an action raises `compat.NotAvailable`, and the scenario shows `n/a` instead of failing the run. The baseline 3c80506 has every entry point under the same name, and runs all scenarios on today's dependencies (checked 2026-12-22).
+
+## Scaling: where it stops coping
+
+`scale.py` steps the dataset size up, FOVs and cells together, and runs `cells.py` on each step for an older commit (default 3c80506) and the working tree, interleaved. Each run is a child process watched by `scale.py`: its memory is polled against `--mem-cap-gb` (polling, because macOS does not enforce `setrlimit` address-space limits) and it is stopped after `--timeout-s`. An operation slower than `--slow-s` marks the step *too slow*, and the run goes on so the step keeps all its timings.
+
+Per step and version the outcome is `ok`, `too slow`, `over memory cap`, `timed out` or `crashed`; `cells.py --progress` writes a line as each step starts and ends, so a stopped run shows the step it was in. A version that is stopped is not run on larger steps.
+
+```bash
+python tools/benchmark/scale.py --root /tmp/ueler_bench/scale --out /tmp/ueler_bench/scale_out
+```
+
+The default ladder is 125, 250, 500, 1 000 and 2 000 FOVs at 2 000 cells each (250 000 to 4 000 000 cells), 256 × 256 px images with 6 channels, a 12 GB memory cap, 30 minutes per run and 10 s per operation. Datasets are generated once into `--root` and reused.

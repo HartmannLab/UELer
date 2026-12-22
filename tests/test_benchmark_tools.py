@@ -98,5 +98,51 @@ class CompatTests(unittest.TestCase):
         self.assertEqual(self.compat.fov_column(SimpleNamespace()), "fov")
 
 
+class ScaleWatchTests(unittest.TestCase):
+    def setUp(self):
+        try:
+            import psutil  # noqa: F401
+        except ImportError as exc:  # pragma: no cover - a project dependency
+            self.fail(f"psutil is needed: {exc}")
+        sys.modules.pop("synth", None)
+        self.scale = _load("scale")
+
+    def _watch(self, code, **limits):
+        settings = dict(mem_cap_mb=10_000, timeout_s=60, poll_s=0.05)
+        settings.update(limits)
+        return self.scale.watch([sys.executable, "-c", code], **settings)
+
+    def test_a_clean_exit_is_ok(self):
+        outcome, _peak, _s, _err = self._watch("import time; time.sleep(0.2)")
+        self.assertEqual(outcome, "ok")
+
+    def test_a_run_over_the_memory_cap_is_stopped(self):
+        outcome, peak, _s, _err = self._watch("import time; b = bytearray(400 * 2**20); b[::4096] = b'x' * len(b[::4096]); time.sleep(30)", mem_cap_mb=150)
+        self.assertEqual(outcome, "over memory cap")
+        self.assertGreater(peak, 150)
+
+    def test_a_run_over_the_time_limit_is_stopped(self):
+        outcome, _peak, seconds, _err = self._watch("import time; time.sleep(30)", timeout_s=0.5)
+        self.assertEqual(outcome, "timed out")
+        self.assertLess(seconds, 10)
+
+    def test_a_failing_run_is_a_crash(self):
+        outcome, _peak, _s, err = self._watch("raise SystemExit('boom')")
+        self.assertEqual(outcome, "crashed")
+        self.assertIn("boom", err)
+
+    def test_progress_names_the_step_a_run_was_stopped_in(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.jsonl"
+            path.write_text(
+                '{"event": "start", "step": "construct"}\n'
+                '{"event": "end", "step": "construct", "status": "ok", "wall_ms": 1200}\n'
+                '{"event": "start", "step": "show_viewer"}\n'
+            )
+            steps, stopped_in = self.scale.read_progress(path)
+        self.assertEqual(steps, {"construct": {"status": "ok", "wall_ms": 1200}})
+        self.assertEqual(stopped_in, "show_viewer")
+
+
 if __name__ == "__main__":
     unittest.main()

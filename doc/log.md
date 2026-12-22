@@ -1,4 +1,10 @@
 ### v0.6.3-alpha3
+**Benchmark: where UELer stops coping (`tools/benchmark/scale.py`)**
+
+- **New `scale.py`:** a size ladder (default 125 to 2 000 FOVs at 2 000 cells each, 250 000 to 4 000 000 cells) run on 3c80506 and the working tree. Each run is a child process killed above a memory cap (polled, since macOS does not enforce `setrlimit`) or a time limit; per step and version the outcome is ok, too slow, over the memory cap, timed out or crashed, with the step a stopped run was in. Too slow does not stop the ladder; the other three stop that version.
+- **`cells.py --progress`:** one JSON line as each step starts and ends, which is how a killed run still shows where it stopped.
+- Plan and record: `dev_note/issue_tracking/benchmark_extensions.md`. Tests: 5 more in `tests/test_benchmark_tools.py`.
+
 **Benchmark: cell-table operations, on the current version and on 3c80506**
 
 - **New `tools/benchmark/cells.py`:** times loading a cell table (CSV, Parquet or h5ad), showing the viewer with it (when the cell plugins are built), a lasso, the Cell Gallery with 20 and 100 tiles, and writing the table back as h5ad, headless, with memory per scenario. `compare.py --suite cells` runs it on an older commit and the working tree, interleaved, one process per run, and reports the medians side by side.

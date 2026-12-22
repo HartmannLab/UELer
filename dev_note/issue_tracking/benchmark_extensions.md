@@ -1,6 +1,6 @@
 # Benchmark extensions: cell-table operations, scale, remote data
 
-**Status:** steps 1–3 built 2026-12-22 (commit pending): datasets with tables, `compat.py`, the cell-table scenarios and their before/after comparison. Next: the breaking-point search (step 4), the remote-server protocol (step 5), then the runs. Extends the render benchmark in [`render_path_performance.md`](render_path_performance.md) (its "Still to do on the harness").
+**Status:** steps 1–4 built 2026-12-22 (step 4 commit pending): datasets with tables, `compat.py`, the cell-table scenarios and their before/after comparison, the breaking-point search. Next: the remote-server protocol (step 5), then the runs.
 
 ## Problem
 
@@ -83,3 +83,40 @@ python tools/benchmark/compare.py --suite cells --data <tiny synth dataset> --ta
 ```
 - ✅ 1891 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
 - ✅ All six cell-table scenarios ran on 3c80506 and the working tree
+
+---
+
+## **Update Summary: step 4 — the breaking-point search (commit pending)**
+
+A size ladder that finds where each version stops coping, instead of only timing it below that point.
+
+---
+
+### **Actions Taken**
+- **`scale.py`.**
+  Ladder of FOV counts at a fixed number of cells per FOV, so FOVs and cells grow together as in a real cohort (default 125 to 2 000 FOVs at 2 000 cells: 250 000 to 4 000 000 cells; 256² images with 6 channels, about a gigabyte at the top). Each step's dataset is generated once by `synth.generate` and reused when its `dataset.json` matches. Per step, `cells.py` runs for the older commit and the working tree, interleaved.
+- **Limits from outside the run.**
+  The child's RSS is polled (`psutil`, every 0.2 s) and the child is killed above `--mem-cap-gb` (default 12 GB) or after `--timeout-s` (30 min). `setrlimit(RLIMIT_AS)` was ruled out: macOS does not enforce it, and on Linux an address-space limit also counts memory that is mapped but never touched. A child killed by the OS (exit −9/137) counts as over memory; any other non-zero exit as a crash, with the end of its stderr kept.
+- **Too slow is an outcome, not a stop.**
+  An operation over `--slow-s` (10 s) marks the step *too slow* and is shown in bold; the run continues, so the step keeps every timing. Over memory, timed out and crashed stop that version's ladder; larger steps are listed as not run.
+- **Where a run stopped.**
+  `cells.py --progress` appends a JSON line when each step (viewer construction, then the six scenarios) starts and ends; `scale.py` reads it to name the step a killed run was in.
+- **Fixed while testing:** a child that exited between two polls was reported as crashed, because the watcher left the loop without collecting the exit code; it now always waits for it.
+
+---
+
+### **Files Changed**
+- `tools/benchmark/scale.py` — new.
+- `tools/benchmark/cells.py` — `--progress`.
+- `tools/benchmark/README.md` — the scaling section.
+- `tests/test_benchmark_tools.py` — the watcher: clean exit, over the memory cap, over the time limit, a crash; the step a stopped run was in.
+
+---
+
+### **Tests**
+```bash
+python tools/run_test_suite.py --max-skips 0
+python tools/benchmark/scale.py --root <folder> --out <folder> --fovs 2 4 8 --cells-per-fov 300 --size 128 --channels 4 --mem-cap-gb 0.5 --slow-s 0.3
+```
+- ✅ 1896 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
+- ✅ A tiny ladder ran on 3c80506 and the working tree; with a cap below the viewer's footprint both were stopped in "show the viewer", and the larger steps were listed as not run
