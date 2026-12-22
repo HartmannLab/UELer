@@ -1,4 +1,8 @@
 ### v0.6.3-alpha2
+**Both Binder notebooks say what to do when the archive refuses a connection**
+
+- The BioImage Archive's file server (`ftp.ebi.ac.uk`) refused connections from one network for minutes on 2026-12-21 and now and then on 2026-12-22, for S-BIAD2557 as well as S-BIAD1288. A note under each cell that fetches data (opening the viewer in both notebooks; the cell table in `script/run_ueler_binder.ipynb`) says that a `BIAConnectionError` there means the server refused, that the notebook is not at fault, and to rerun the cell later; fetched data is cached under `~/.ueler/bia/<study>/` and is not downloaded twice. Retrying connection failures in the loader was considered and left for later.
+
 **A second Binder demo, on a third-party study (TONIC, S-BIAD1288)**
 
 - **New `script/run_ueler_binder_tonic.ipynb`:** opens [S-BIAD1288](https://www.ebi.ac.uk/biostudies/BioImages/studies/S-BIAD1288), MIBI-TOF images of triple-negative breast cancer from the TONIC trial (CC0), with `run_viewer_bia` and a descriptor: one zip of channel TIFFs per FOV (`fov_container: "zip"`, 678 FOVs) and the DeepCell `whole_cell` and `nuclear` masks as two layers (`mask_glob: "{fov}_*.tiff"`). The study publishes no cell table, so the notebook says which parts of UELer need one and points to the S-BIAD2557 notebook for those. Un-ignored in `.gitignore`; a second Binder badge in the README. The existing demo stays: it is the one that shows the cell-level plugins.
