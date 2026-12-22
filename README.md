@@ -2,8 +2,12 @@
 Unified Exploratory Linked Viewer: a Jupyter-based framework for interactive exploration of multiplexed imaging datasets.
 
 ## Try it on Binder
-You can try UELer without installation by launching it on [Binder](https://mybinder.org/v2/gh/HartmannLab/UELer/develop?urlpath=%2Fdoc%2Ftree%2Fscript%2Frun_ueler_binder.ipynb):
-[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/HartmannLab/UELer/develop?urlpath=%2Fdoc%2Ftree%2Fscript%2Frun_ueler_binder.ipynb)
+You can try UELer without installation on [Binder](https://mybinder.org/). Both demos stream a public study from the BioImage Archive:
+
+- **Murine liver tumours (S-BIAD2557), with a cell table** — the full viewer: heatmap, scatter plot, cell gallery and FlowSOM on cells.
+  [![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/HartmannLab/UELer/develop?urlpath=%2Fdoc%2Ftree%2Fscript%2Frun_ueler_binder.ipynb)
+- **Triple-negative breast cancer from the TONIC trial (S-BIAD1288), a third-party study** — images and DeepCell masks only, as the study publishes them: channels, masks and pixel clustering.
+  [![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/HartmannLab/UELer/develop?urlpath=%2Fdoc%2Ftree%2Fscript%2Frun_ueler_binder_tonic.ipynb)
 
 The demo builds from the `develop` branch, so it shows the newest features — including ones not yet in the released package below.
 
@@ -156,6 +160,7 @@ For more details, see the [user guide](https://hartmannlab.github.io/UELer/lates
 
 - **Batch correction for pooled cell tables.** Set **Batch key:** in **Advanced Settings → Data mapping** to the column that says which slide, run or patient a cell came from, then **Correct batches (ComBat)** writes corrected `<marker>_combat` columns beside the raw ones, for FlowSOM, the heatmap and the plots. It is also an optional step of the setup dialog, and `ueler.correct_batches(...)` in the notebook. **Run setup again** at the top of Data mapping brings the setup dialog back at any time; see [Correct batches before clustering](https://hartmannlab.github.io/UELer/latest/tutorials/clustering-annotation#correct-batches-before-clustering).
 
+- **A second Binder demo on a third-party study.** `script/run_ueler_binder_tonic.ipynb` streams the TONIC trial's MIBI images and DeepCell masks (S-BIAD1288) from the BioImage Archive; a dropped connection while the first field of view loads now stops with one readable line.
 - **Pre-releases install only UELer from TestPyPI.** The documented command now installs UELer alone from TestPyPI and its dependencies from PyPI, so an unofficial dependency on TestPyPI can no longer be picked up.
 - **Messages are no longer cut off.** The left panel scrolls and wraps long text instead of clipping it, BioImage Archive network failures stop with one readable line saying what failed and why, and the Binder demo installs pinned, tested versions.
 

@@ -117,3 +117,29 @@ A manual test with real ipywidgets showed that the first version's `overflow_x='
 python tools/run_test_suite.py --max-skips 0
 ```
 - ✅ 1884 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
+
+---
+
+## **Update Summary: the first FOV's load is covered too (commit pending)**
+
+Opening S-BIAD1288 through a file server that refused about half the connections showed a gap: `run_viewer_bia` wrapped opening the study and loading its cell table, but the viewer loads the first FOV while it is built, and that raised a raw `BadZipFile` (the zip was cut short; the network error was only its `__context__`).
+
+---
+
+### **Actions Taken**
+- **Wrapped the viewer construction** in `run_viewer_bia` with `bia_network_errors("loading its first field of view")`. `_network_reason` already walks `__context__`, so the refused connection behind the `BadZipFile` is found; a `BadZipFile` with no network error in its chain passes through unchanged. Checked against the live server: six attempts, each a one-line `BIAConnectionError`.
+- **Not done:** retries for BIA reads. Considered for a server that refuses connections intermittently; left out by decision, since a readable error already says to try again.
+
+---
+
+### **Files Changed**
+- `ueler/runner.py` — the wrap.
+- `tests/test_truncation_safeguards.py` — a dropped connection during the first FOV; a bad zip without a network cause.
+
+---
+
+### **Tests**
+```bash
+python tools/run_test_suite.py --max-skips 0
+```
+- ✅ 1886 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12

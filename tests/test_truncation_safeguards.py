@@ -112,6 +112,52 @@ class BiaNetworkErrorsTests(unittest.TestCase):
                         data_source_factory=refuse,
                     )
 
+    def test_a_dropped_connection_during_the_first_fov_is_one_line(self):
+        # Seen on a real study: the connection dropped while the viewer, being
+        # built, read the first FOV's zip; zipfile raised BadZipFile with the
+        # network error as its context.
+        import tempfile
+        import zipfile
+
+        from ueler.runner import run_viewer_bia
+
+        def build_viewer(*_args, **_kwargs):
+            try:
+                raise ConnectionRefusedError(111, "Connection refused")
+            except ConnectionRefusedError:
+                raise zipfile.BadZipFile("File is not a zip file")
+
+        with patch("ueler.runner._load_display_helpers") as load_display:
+            load_display.return_value = (MagicMock(), MagicMock())
+            with tempfile.TemporaryDirectory() as workspace:
+                with self.assertRaisesRegex(BIAConnectionError, "while loading its first field of view: the connection was refused"):
+                    run_viewer_bia(
+                        "S-BIAD1288",
+                        local_dir=workspace,
+                        viewer_factory=build_viewer,
+                        data_source_factory=MagicMock(),
+                    )
+
+    def test_a_bad_zip_without_a_network_cause_is_not_relabelled(self):
+        import tempfile
+        import zipfile
+
+        from ueler.runner import run_viewer_bia
+
+        def build_viewer(*_args, **_kwargs):
+            raise zipfile.BadZipFile("File is not a zip file")
+
+        with patch("ueler.runner._load_display_helpers") as load_display:
+            load_display.return_value = (MagicMock(), MagicMock())
+            with tempfile.TemporaryDirectory() as workspace:
+                with self.assertRaises(zipfile.BadZipFile):
+                    run_viewer_bia(
+                        "S-BIAD1288",
+                        local_dir=workspace,
+                        viewer_factory=build_viewer,
+                        data_source_factory=MagicMock(),
+                    )
+
 
 class BinderConstraintsTests(unittest.TestCase):
     def setUp(self):

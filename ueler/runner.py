@@ -320,11 +320,15 @@ def run_viewer_bia(
 		)
 
 	factory: _ViewerFactory = viewer_factory or _load_viewer_factory()
-	viewer: "ImageMaskViewer" = factory(
-		str(workspace),
-		data_source=data_source,
-		**viewer_kwargs,
-	)
+	# The viewer loads the first FOV while it is built, so a dropped connection
+	# surfaces here (often as a truncated zip, ``BadZipFile``, with the network
+	# error as its context); ``bia_network_errors`` finds it in the chain.
+	with bia_network_errors("loading its first field of view"):
+		viewer: "ImageMaskViewer" = factory(
+			str(workspace),
+			data_source=data_source,
+			**viewer_kwargs,
+		)
 
 	if cell_table:
 		# Attach before the display / after_all_plugins_loaded tail so the plugins
