@@ -13,6 +13,14 @@ plus every raw run as JSON::
     python tools/benchmark/compare.py \\
         --data /tmp/ueler_bench/small /tmp/ueler_bench/medium \\
         --dpr 1 2 --runs 3 --out /tmp/ueler_bench/compare
+
+``--suite cells`` runs ``cells.py`` instead: loading the cell table (per
+``--table-format``), showing the viewer with it, a lasso, the Cell Gallery and
+the AnnData write-back, with the median wall time and peak memory per version::
+
+    python tools/benchmark/compare.py --suite cells \\
+        --data /tmp/ueler_bench/S /tmp/ueler_bench/M --table-format csv h5ad \\
+        --runs 3 --out /tmp/ueler_bench/compare_cells
 """
 
 from __future__ import annotations
@@ -100,6 +108,63 @@ def dataset_label(data):
     return Path(data).name
 
 
+CELL_OPERATIONS = [
+    ("Load the cell table", "load_table"),
+    ("Show the viewer with the table (plugins built)", "show_viewer"),
+    ("Lasso around the central quarter", "lasso_select"),
+    ("Cell Gallery, 20 tiles", "gallery_20"),
+    ("Cell Gallery, 100 tiles", "gallery_100"),
+    ("Write the table back as h5ad", "write_back"),
+]
+
+
+def summarise_cells(runs):
+    """Median wall time per cell-table operation over runs; n/a and errors counted."""
+    out = {}
+    for label, key in CELL_OPERATIONS:
+        recs = [run["scenarios"].get(key, {}) for run in runs]
+        ok = [r for r in recs if r.get("status") == "ok"]
+        entry = {"ok": len(ok), "of": len(recs), "statuses": sorted({r.get("status") for r in recs})}
+        if ok:
+            entry["wall_ms"] = round(statistics.median(r["wall_ms"] for r in ok), 1)
+            entry["wall_ms_runs"] = [r["wall_ms"] for r in ok]
+        out[label] = entry
+    peaks = [run["peak_rss_mb"] for run in runs if run.get("peak_rss_mb") is not None]
+    out["_peak_rss_mb"] = statistics.median(peaks) if peaks else None
+    return out
+
+
+def cells_to_markdown(result):
+    env = result["environment"]
+    lines = [
+        f"# UELer cell-table operations, before/after — {result['before']['ref']} vs working tree",
+        "",
+        f"{env['platform']} · {env['cpu_count']} CPUs · {env['ram_gb']} GB RAM · Python {env['python']} · pandas {env['packages'].get('pandas')} · anndata {env['packages'].get('anndata')}",
+        f"Storage: {env['data_storage']}",
+        f"Median of {result['runs']} runs per version, interleaved, one process per run. Wall time in the kernel; peak RSS is the process's peak over the whole run (viewer, table, plugins).",
+        "",
+    ]
+
+    def cell(entry):
+        if not entry or "wall_ms" not in entry:
+            return "n/a" if entry and entry["statuses"] == ["n/a"] else "failed"
+        note = "" if entry["ok"] == entry["of"] else f" ({entry['of'] - entry['ok']} of {entry['of']} failed)"
+        return f"{entry['wall_ms']:.0f}{note}"
+
+    for block in result["blocks"]:
+        lines += [f"## {block['dataset']} · table as {block['table_format']}", ""]
+        lines += ["| Operation | Before (ms) | After (ms) | Change |", "| --- | --- | --- | --- |"]
+        for label, _key in CELL_OPERATIONS:
+            b, a = block["before"].get(label), block["after"].get(label)
+            change = "—"
+            if b and a and "wall_ms" in b and "wall_ms" in a and b["wall_ms"]:
+                change = f"{(a['wall_ms'] - b['wall_ms']) / b['wall_ms'] * 100:+.0f} %"
+            lines.append(f"| {label} | {cell(b)} | {cell(a)} | {change} |")
+        lines.append(f"| Peak memory (MB) | {block['before']['_peak_rss_mb']} | {block['after']['_peak_rss_mb']} | — |")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def to_markdown(result):
     env = result["environment"]
     lines = [
@@ -129,6 +194,8 @@ def to_markdown(result):
 def main(argv=None):
     p = argparse.ArgumentParser(description="Compare UELer render latency before/after, with tools/benchmark/run.py.")
     p.add_argument("--data", nargs="+", required=True, help="dataset roots (synth.py layout)")
+    p.add_argument("--suite", choices=["render", "cells"], default="render", help="render: run.py (default); cells: cells.py")
+    p.add_argument("--table-format", nargs="+", default=["csv"], choices=["csv", "parquet", "h5ad"], help="cell table formats to load (--suite cells)")
     p.add_argument("--before", default="3c80506", help="git ref of the 'before' version (default: baseline 3c80506)")
     p.add_argument("--dpr", nargs="+", type=float, default=[2.0], help="device pixel ratios to test (2 = Retina)")
     p.add_argument("--canvas-px", type=int, help="square canvas edge in CSS px (default: the viewer's 600)")
@@ -143,6 +210,9 @@ def main(argv=None):
     raw.mkdir(parents=True, exist_ok=True)
     src = out / f"src_{a.before}"
     commit = extract(a.before, src)
+
+    if a.suite == "cells":
+        return _main_cells(a, out, raw, src, commit)
 
     blocks = []
     environment = None
@@ -176,6 +246,31 @@ def main(argv=None):
     (out / "compare.json").write_text(json.dumps(result, indent=2))
     md = to_markdown(result)
     (out / "compare.md").write_text(md + "\n")
+    print(md)
+
+
+def _main_cells(a, out, raw, src, commit):
+    blocks = []
+    environment = None
+    for data in a.data:
+        for fmt in a.table_format:
+            runs = {"before": [], "after": []}
+            for i in range(a.runs):
+                for side in ("before", "after"):
+                    tag = f"{Path(data).name}_{fmt}_{side}_{i}"
+                    cmd = [sys.executable, str(HERE / "cells.py"), "--data", data, "--table-format", fmt, "--label", tag, "--out", str(raw / f"{tag}.json")]
+                    if side == "before":
+                        cmd += ["--ueler-src", str(src), "--ueler-ref", commit]
+                    print("running", tag, flush=True)
+                    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+                    result = json.loads((raw / f"{tag}.json").read_text())
+                    environment = environment or result["environment"]
+                    runs[side].append(result)
+            blocks.append({"dataset": dataset_label(data), "table_format": fmt, "before": summarise_cells(runs["before"]), "after": summarise_cells(runs["after"])})
+    result = {"suite": "cells", "before": {"ref": a.before, "commit": commit}, "runs": a.runs, "environment": environment, "blocks": blocks}
+    (out / "compare_cells.json").write_text(json.dumps(result, indent=2))
+    md = cells_to_markdown(result)
+    (out / "compare_cells.md").write_text(md + "\n")
     print(md)
 
 

@@ -1,0 +1,102 @@
+"""The benchmark toolkit in tools/benchmark: synthetic tables and the version adapters."""
+from __future__ import annotations
+
+import importlib.util
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+import tests.bootstrap  # noqa: F401  # Ensure shared test bootstrap runs
+
+ROOT = Path(__file__).resolve().parents[1]
+BENCH = ROOT / "tools" / "benchmark"
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(f"bench_{name}", BENCH / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class SynthTablesTests(unittest.TestCase):
+    def test_presets_have_the_planned_cell_counts(self):
+        synth = _load("synth")
+        totals = {k: p["n_fovs"] * p["cells_per_fov"] for k, p in synth.PRESETS.items()}
+        self.assertEqual(totals, {"S": 12_000, "M": 250_000, "L": 1_000_000})
+
+    def test_every_table_format_holds_the_same_cells(self):
+        # The image half of synth.generate needs the real tifffile, which the
+        # test bootstrap replaces; the tables are written by _write_tables alone.
+        import numpy as np
+        import pandas as pd
+
+        synth = _load("synth")
+        channels = [f"marker{c:02d}" for c in range(5)]
+        rng = np.random.default_rng(0)
+        df = pd.DataFrame({
+            "fov": np.repeat(["fov0000", "fov0001"], 20),
+            "label": np.tile(np.arange(1, 21), 2),
+            "centroid-0": rng.uniform(0, 64, 40),
+            "centroid-1": rng.uniform(0, 64, 40),
+            "area": rng.integers(10, 50, 40),
+            "cell_type": rng.choice(synth.CELL_TYPES, 40),
+        })
+        for ch in channels:
+            df[ch] = rng.gamma(2.0, 10.0, 40)
+        with tempfile.TemporaryDirectory() as out:
+            formats = synth._write_tables(Path(out), df, channels)
+            self.assertEqual(formats[0], "csv")
+            csv = pd.read_csv(Path(out) / "cell_table.csv")
+            pd.testing.assert_frame_equal(csv, df, check_dtype=False)
+            if "parquet" in formats:
+                pd.testing.assert_frame_equal(pd.read_parquet(Path(out) / "cell_table.parquet"), df, check_dtype=False)
+            if "h5ad" in formats:
+                import anndata
+
+                adata = anndata.read_h5ad(Path(out) / "cell_table.h5ad")
+                self.assertEqual(adata.shape, (40, 5))
+                self.assertEqual(list(adata.var_names), channels)
+                self.assertEqual(adata.obsm["spatial"].shape, (40, 2))
+                np.testing.assert_allclose(adata.X, df[channels].to_numpy(), rtol=1e-6)
+
+
+class CompatTests(unittest.TestCase):
+    def setUp(self):
+        sys.modules.pop("compat", None)
+        self.compat = _load("compat")
+
+    def test_a_missing_entry_point_is_not_available_rather_than_an_error(self):
+        viewer = SimpleNamespace(image_display=SimpleNamespace(), SidePlots=SimpleNamespace())
+        with self.assertRaises(self.compat.NotAvailable):
+            self.compat.lasso(viewer, [(0, 0), (1, 0), (1, 1)])
+        with self.assertRaises(self.compat.NotAvailable):
+            self.compat.gallery(viewer, [1, 2], 20)
+        with self.assertRaises(self.compat.NotAvailable):
+            self.compat.write_back(SimpleNamespace(), "x.h5ad")
+
+    def test_the_gallery_renders_once_whether_or_not_the_setter_renders(self):
+        renders = []
+
+        def make(renders_on_set):
+            plugin = SimpleNamespace(ui_component=SimpleNamespace(max_displayed_cells_inttext=SimpleNamespace(value=0)))
+            plugin.plot_gellery = lambda: renders.append(1)
+            plugin.set_selected_cells = (lambda rows: plugin.plot_gellery()) if renders_on_set else (lambda rows: None)
+            return SimpleNamespace(SidePlots=SimpleNamespace(cell_gallery_output=plugin)), plugin
+
+        for renders_on_set in (True, False):
+            renders.clear()
+            viewer, plugin = make(renders_on_set)
+            self.assertEqual(self.compat.gallery(viewer, [1, 2, 3], 100), 1)
+            self.assertEqual(len(renders), 1)
+            self.assertEqual(plugin.ui_component.max_displayed_cells_inttext.value, 100)
+
+    def test_fov_column_follows_the_viewer_key(self):
+        self.assertEqual(self.compat.fov_column(SimpleNamespace(fov_key="sample")), "sample")
+        self.assertEqual(self.compat.fov_column(SimpleNamespace()), "fov")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,4 +1,11 @@
 ### v0.6.3-alpha2
+**Benchmark: cell-table operations, on the current version and on 3c80506**
+
+- **New `tools/benchmark/cells.py`:** times loading a cell table (CSV, Parquet or h5ad), showing the viewer with it (when the cell plugins are built), a lasso, the Cell Gallery with 20 and 100 tiles, and writing the table back as h5ad, headless, with memory per scenario. `compare.py --suite cells` runs it on an older commit and the working tree, interleaved, one process per run, and reports the medians side by side.
+- **New `tools/benchmark/compat.py`:** one function per user action, through the entry point the viewer itself uses (the lasso tool's callback, the gallery's selection setter, `display_ui`, `get_cell_table_adata`). Everything that differs between versions goes there; an action a version lacks shows as *n/a*. The baseline 3c80506 runs all six scenarios on today's dependencies.
+- **`synth.py`** writes the cell table as CSV, Parquet and h5ad with the same cells, adds `area` and a `cell_type` column, builds it vectorised, and has `--preset S|M|L` (12 000, 250 000, 1 000 000 cells).
+- Plan and record: `dev_note/issue_tracking/benchmark_extensions.md`. Tests: `tests/test_benchmark_tools.py` (5).
+
 **Both Binder notebooks say what to do when the archive refuses a connection**
 
 - The BioImage Archive's file server (`ftp.ebi.ac.uk`) refused connections from one network for minutes on 2026-12-21 and now and then on 2026-12-22, for S-BIAD2557 as well as S-BIAD1288. A note under each cell that fetches data (opening the viewer in both notebooks; the cell table in `script/run_ueler_binder.ipynb`) says that a `BIAConnectionError` there means the server refused, that the notebook is not at fault, and to rerun the cell later; fetched data is cached under `~/.ueler/bia/<study>/` and is not downloaded twice. Retrying connection failures in the loader was considered and left for later.

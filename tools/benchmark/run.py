@@ -512,7 +512,7 @@ def environment(data):
         "cpu_count": os.cpu_count(),
         "ram_gb": round(psutil.virtual_memory().total / 2**30, 1),
         "python": platform.python_version(),
-        "packages": {m: ver(m) for m in ("numpy", "dask", "matplotlib", "ipympl", "ipywidgets", "tifffile", "anndata")},
+        "packages": {m: ver(m) for m in ("numpy", "pandas", "pyarrow", "dask", "matplotlib", "ipympl", "ipywidgets", "tifffile", "anndata")},
         "ueler_commit": commit,
         "ueler_dirty": dirty,
         # Only whether this repo's ueler/ was used, never the absolute path: results get committed.

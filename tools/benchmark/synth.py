@@ -4,7 +4,13 @@ The layout is UELer's local folder mode::
 
     <out>/images/<fov>/<channel>.tiff     one uint16 image per channel
     <out>/masks/<fov>_whole_cell.tiff     int32 label mask
-    <out>/cell_table.csv                  one row per cell: fov, label, centroid, mean per channel
+    <out>/cell_table.csv                  one row per cell: fov, label, centroids, area, cell_type, mean per channel
+    <out>/cell_table.parquet              the same table as Parquet
+    <out>/cell_table.h5ad                 the same table as AnnData: markers in X, the rest in obs
+
+The three table files hold the same cells, so a table-load benchmark compares
+formats on equal content. ``--preset`` picks one of the named sizes in
+``PRESETS`` (S, M, L), which the benchmark plan refers to.
 
 Images are cell-like rather than noise: each cell is a soft blob whose brightness
 per channel is drawn from a per-channel expression profile, over a low background
@@ -23,6 +29,20 @@ import time
 from pathlib import Path
 
 import numpy as np
+
+
+#: Named dataset sizes. Total cells: S 12 000, M 250 000, L 1 000 000. Image
+#: edges shrink as the FOV count grows so L stays a few GB on disk; cells per FOV
+#: stay in the range a real MIBI or IMC field holds.
+PRESETS = {
+    "S": dict(n_fovs=4, size=1024, n_channels=10, cells_per_fov=3000),
+    "M": dict(n_fovs=50, size=1024, n_channels=10, cells_per_fov=5000),
+    "L": dict(n_fovs=500, size=512, n_channels=10, cells_per_fov=2000),
+}
+
+#: Cell types assigned by the highest-expressed marker group, so a categorical
+#: column exists to colour, filter and select by.
+CELL_TYPES = ("tumor", "T cell", "B cell", "macrophage", "stroma")
 
 
 def _cell_seeds(rng, size, n_cells):
@@ -57,6 +77,28 @@ def _channel_image(rng, labels, n_cells, expression, size):
     return np.clip(img, 0, 65535).astype(np.uint16)
 
 
+def _write_tables(out, df, channels):
+    """CSV, Parquet and h5ad versions of the same table."""
+    df.to_csv(out / "cell_table.csv", index=False)
+    try:
+        df.to_parquet(out / "cell_table.parquet", index=False)
+    except ImportError:  # no pyarrow/fastparquet: skip the format, say so in dataset.json
+        return ["csv"]
+    formats = ["csv", "parquet"]
+    try:
+        import anndata
+    except ImportError:
+        return formats
+    obs = df.drop(columns=list(channels)).copy()
+    obs.index = [f"{f}_{l}" for f, l in zip(obs["fov"], obs["label"])]
+    obs["cell_type"] = obs["cell_type"].astype("category")
+    adata = anndata.AnnData(X=df[list(channels)].to_numpy(dtype=np.float32), obs=obs)
+    adata.var_names = list(channels)
+    adata.obsm["spatial"] = df[["centroid-1", "centroid-0"]].to_numpy()
+    adata.write_h5ad(out / "cell_table.h5ad")
+    return formats + ["h5ad"]
+
+
 def generate(out, *, n_fovs=4, size=1024, n_channels=5, cells_per_fov=3000, compression="zlib", seed=0):
     import pandas as pd
     import tifffile
@@ -68,7 +110,7 @@ def generate(out, *, n_fovs=4, size=1024, n_channels=5, cells_per_fov=3000, comp
     # Cell radius chosen so the requested cell count roughly tiles the field.
     radius = max(3.0, 0.6 * size / np.sqrt(cells_per_fov))
     channels = [f"marker{c:02d}" for c in range(n_channels)]
-    rows = []
+    frames = []
     t0 = time.perf_counter()
     for f in range(n_fovs):
         fov = f"fov{f:04d}"
@@ -83,12 +125,23 @@ def generate(out, *, n_fovs=4, size=1024, n_channels=5, cells_per_fov=3000, comp
             expression = np.where(positive, rng.gamma(4.0, 40.0, cells_per_fov), rng.gamma(1.5, 5.0, cells_per_fov))
             tifffile.imwrite(out / "images" / fov / f"{ch}.tiff", _channel_image(rng, labels, cells_per_fov, expression, size), compression=compression)
             means[ch] = expression
-        for i in range(cells_per_fov):
-            row = {"fov": fov, "label": i + 1, "centroid-0": seeds[i, 0], "centroid-1": seeds[i, 1]}
-            row.update({ch: float(means[ch][i]) for ch in channels})
-            rows.append(row)
-    pd.DataFrame(rows).to_csv(out / "cell_table.csv", index=False)
-    spec = dict(n_fovs=n_fovs, size=size, n_channels=n_channels, cells_per_fov=cells_per_fov, compression=compression, seed=seed, total_cells=n_fovs * cells_per_fov, generate_seconds=round(time.perf_counter() - t0, 2))
+        area = np.bincount(labels.ravel(), minlength=cells_per_fov + 1)[1:]
+        stacked = np.stack([means[ch] for ch in channels], axis=1)
+        groups = np.array_split(np.arange(n_channels), len(CELL_TYPES))
+        scores = np.stack([stacked[:, g].mean(axis=1) if len(g) else np.zeros(cells_per_fov) for g in groups], axis=1)
+        frame = pd.DataFrame({
+            "fov": fov,
+            "label": np.arange(1, cells_per_fov + 1),
+            "centroid-0": seeds[:, 0],
+            "centroid-1": seeds[:, 1],
+            "area": area,
+            "cell_type": np.asarray(CELL_TYPES)[scores.argmax(axis=1)],
+        })
+        for ch in channels:
+            frame[ch] = means[ch].astype(np.float64)
+        frames.append(frame)
+    formats = _write_tables(out, pd.concat(frames, ignore_index=True), channels)
+    spec = dict(n_fovs=n_fovs, size=size, n_channels=n_channels, cells_per_fov=cells_per_fov, compression=compression, seed=seed, total_cells=n_fovs * cells_per_fov, table_formats=formats, generate_seconds=round(time.perf_counter() - t0, 2))
     (out / "dataset.json").write_text(json.dumps(spec, indent=2))
     return spec
 
@@ -96,6 +149,7 @@ def generate(out, *, n_fovs=4, size=1024, n_channels=5, cells_per_fov=3000, comp
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("out", help="output directory")
+    p.add_argument("--preset", choices=sorted(PRESETS), help="a named size (overrides --fovs/--size/--channels/--cells)")
     p.add_argument("--fovs", type=int, default=4)
     p.add_argument("--size", type=int, default=1024, help="image edge length in pixels")
     p.add_argument("--channels", type=int, default=5)
@@ -103,7 +157,11 @@ def main(argv=None):
     p.add_argument("--compression", default="zlib", help="tifffile compression, or 'none'")
     p.add_argument("--seed", type=int, default=0)
     a = p.parse_args(argv)
-    spec = generate(a.out, n_fovs=a.fovs, size=a.size, n_channels=a.channels, cells_per_fov=a.cells, compression=None if a.compression == "none" else a.compression, seed=a.seed)
+    size = PRESETS[a.preset] if a.preset else dict(n_fovs=a.fovs, size=a.size, n_channels=a.channels, cells_per_fov=a.cells)
+    spec = generate(a.out, **size, compression=None if a.compression == "none" else a.compression, seed=a.seed)
+    if a.preset:
+        spec["preset"] = a.preset
+        (Path(a.out) / "dataset.json").write_text(json.dumps(spec, indent=2))
     print(json.dumps(spec, indent=2))
 
 

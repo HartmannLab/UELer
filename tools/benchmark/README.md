@@ -108,3 +108,29 @@ The browser panel times each input until its frame is decoded on screen; `timer.
 python tools/benchmark/synth.py /tmp/ueler_bench/map25 --fovs 25 --size 2048 --channels 6 --cells 2000
 python tools/benchmark/map_run.py --data /tmp/ueler_bench/map25
 ```
+
+## Cell-table operations
+
+`cells.py` times what a user does with a cell table, on the same headless session as `run.py`:
+
+| Scenario | What it does |
+| --- | --- |
+| load_table | Attaches `cell_table.<format>` (`--table-format csv`, `parquet` or `h5ad`) with `ueler.load_cell_table` |
+| show_viewer | Builds the UI with the table attached (`display_ui`, its final IPython `display` switched off); this is when the plugins that work on cells are created |
+| lasso_select | Shows the first mask layer, then completes a lasso loop around the central quarter of the FOV |
+| gallery_20 / gallery_100 | Sends up to 500 cells of the FOV on screen to the Cell Gallery, shown as 20 and as 100 tiles |
+| write_back | Writes the table, with what the plugins added, as h5ad (`get_cell_table_adata().write_h5ad`) |
+
+Each scenario reports wall time, renders, frames and the process memory before and after it; the run reports its peak memory.
+
+`synth.py --preset S|M|L` writes the datasets the plan uses (12 000, 250 000 and 1 000 000 cells), each with the table as CSV, Parquet and h5ad holding the same cells:
+
+```bash
+python tools/benchmark/synth.py /tmp/ueler_bench/M --preset M
+python tools/benchmark/cells.py --data /tmp/ueler_bench/M --table-format parquet
+python tools/benchmark/compare.py --suite cells --data /tmp/ueler_bench/S /tmp/ueler_bench/M --table-format csv h5ad --runs 3 --out /tmp/ueler_bench/compare_cells
+```
+
+### Older versions: `compat.py`
+
+The scenarios call `compat.py`, one function per user action, never the viewer's internals directly. Everything that differs between versions belongs there, so the scenarios stay the same for every commit `compare.py` extracts. Each function goes through the entry point the viewer itself uses: the lasso tool's callback, the gallery's selection setter, a mask checkbox. A version that cannot do an action raises `compat.NotAvailable`, and the scenario shows `n/a` instead of failing the run. The baseline 3c80506 has every entry point under the same name, and runs all scenarios on today's dependencies (checked 2026-12-22).

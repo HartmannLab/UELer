@@ -84,6 +84,7 @@ Pan frames include the second, post-message draw and PNG (see the first finding)
 
 - Cell-table operations: selection, Cell Gallery, AnnData write-back; tables over 1 M cells.
 - A run against remote data (e.g. BioImage Archive) and on the cluster, next to the local-SSD numbers.
+- The two items above are planned in [`benchmark_extensions.md`](benchmark_extensions.md) (2026-12-22).
 - Map mode now has `map_run.py` (Fix 9). Activation of a 25-tile map (2048² × 6 channels) went from ~5.8 s to ~1.9 s in Fix 10; what remains is decoding each channel once and its statistics.
 
 ---
