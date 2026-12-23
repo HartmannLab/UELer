@@ -1,4 +1,10 @@
 ### v0.6.3-alpha3
+**Benchmark: UELer on a remote server, measured from the browser**
+
+- **New `tools/benchmark/remote_session.ipynb` and `remote_kit.py`:** one measured session per version, run on the server while the user works in a local browser. `use_version` loads the working tree or an older commit (default 3c80506) before `import ueler`; `attach_timer` attaches `LatencyTimer` from this repository's file, so the same timer measures both versions; `LinkProbe` measures round trip and throughput between the browser and the kernel over widget messages, which works in JupyterLab, Notebook and VS Code; `save` writes the session with the timer panel's text.
+- **New `remote_report.py`:** the median of each browser-side measure per version and setup, the change between versions, and the link measured in the same sessions.
+- Plan and record: `dev_note/issue_tracking/benchmark_extensions.md`. Tests: 3 more in `tests/test_benchmark_tools.py`.
+
 **Benchmark: where UELer stops coping (`tools/benchmark/scale.py`)**
 
 - **New `scale.py`:** a size ladder (default 125 to 2 000 FOVs at 2 000 cells each, 250 000 to 4 000 000 cells) run on 3c80506 and the working tree. Each run is a child process killed above a memory cap (polled, since macOS does not enforce `setrlimit`) or a time limit; per step and version the outcome is ok, too slow, over the memory cap, timed out or crashed, with the step a stopped run was in. Too slow does not stop the ladder; the other three stop that version.

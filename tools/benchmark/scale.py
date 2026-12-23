@@ -94,7 +94,10 @@ def watch(cmd, *, mem_cap_mb, timeout_s, poll_s):
     # The child can exit between two polls (psutil then raises): collect its
     # exit code either way, or a clean exit would read as a missing code.
     proc.wait()
-    stderr = proc.stderr.read() if proc.stderr else ""
+    stderr = ""
+    if proc.stderr:
+        stderr = proc.stderr.read()
+        proc.stderr.close()
     if outcome is None and proc.returncode != 0:
         # Killed by the OS for memory (SIGKILL) counts as memory, anything else as a crash.
         outcome = "over memory cap" if proc.returncode in (-9, 137) else "crashed"

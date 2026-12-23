@@ -144,5 +144,82 @@ class ScaleWatchTests(unittest.TestCase):
         self.assertEqual(stopped_in, "show_viewer")
 
 
+BROWSER_TEXT = """### UELer latency — browser side
+
+Interactions: drag × 6, widget × 9
+
+| Measure | Median |
+| --- | --- |
+| Drag: input → frame on screen while dragging | 180 ms |
+| Widget change: input → full frame on screen | 640.5 ms |
+| Browser decode per frame | 12 ms |
+
+devicePixelRatio: 2, main canvas device px: [1200,1200], browser: test"""
+
+
+class RemoteKitTests(unittest.TestCase):
+    def setUp(self):
+        sys.modules.pop("compare", None)
+        self.kit = _load("remote_kit")
+
+    def test_browser_text_is_parsed_into_measures(self):
+        rows = self.kit.parse_browser_text(BROWSER_TEXT)
+        self.assertEqual(rows["Widget change: input → full frame on screen"], (640.5, "ms"))
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(self.kit.parse_browser_text("nothing pasted"), {})
+
+    def test_the_probe_pings_then_sends_payloads_and_reports_the_link(self):
+        sent = []
+
+        class FakeWidget:
+            def on_msg(self, cb):
+                self.cb = cb
+
+            def send(self, content, buffers=None):
+                sent.append((content, buffers))
+
+        self.kit._make_probe_class = lambda: FakeWidget
+        probe = self.kit.LinkProbe(pings=3, payloads=2, payload_kb=4)
+        widget = probe.widget
+        widget.cb(widget, {"kind": "ready"}, [])
+        widget.cb(widget, {"kind": "ready"}, [])  # a second view: no second run
+        while sent and sent[-1][0].get("kind") != "done":
+            content, buffers = sent[-1]
+            widget.cb(widget, {"kind": "ack", "seq": content["seq"]}, [])
+            widget.cb(widget, {"kind": "ack", "seq": content["seq"]}, [])  # duplicate ack ignored
+        self.assertEqual([len(b[0]) for c, b in sent if b], [4096, 4096])
+        result = probe.result()
+        self.assertTrue(result["complete"])
+        self.assertEqual((result["pings"], result["payloads"]), (3, 2))
+        self.assertIsNotNone(result["rtt_ms_median"])
+        self.assertIn("round trip", sent[-1][0]["text"])
+
+    def test_saved_sessions_make_a_before_after_report(self):
+        report = _load("remote_report")
+
+        class FakeTimer:
+            def environment(self):
+                return {"ueler": "x"}
+
+            def interactions(self):
+                return []
+
+            def report(self, print_it=True):
+                return "kernel side"
+
+        self.kit.loaded_version = lambda: ("working tree", "x")
+        with tempfile.TemporaryDirectory() as out:
+            for version, scale in (("3c80506", 2.0), ("working tree", 1.0), ("3c80506", 2.0)):
+                text = BROWSER_TEXT.replace("640.5", str(640.5 * scale))
+                self.kit.save(Path(out) / f"{version}_{scale}_{len(list(Path(out).iterdir()))}.json", version=version, timer=FakeTimer(), browser_text=text, setup="test setup")
+            with self.assertRaises(ValueError):
+                self.kit.save(Path(out) / "empty.json", version="x", timer=FakeTimer(), browser_text="")
+            summary = report.summarise(report.load_sessions(out))
+        md = report.to_markdown(summary)
+        self.assertEqual(summary["test setup"]["3c80506"]["n"], 2)
+        self.assertEqual(summary["test setup"]["3c80506"]["measures"]["Widget change: input → full frame on screen"], (1281.0, "ms"))
+        self.assertIn("| Widget change: input → full frame on screen | 1281 ms | 640.5 ms | -50 % |", md)
+
+
 if __name__ == "__main__":
     unittest.main()

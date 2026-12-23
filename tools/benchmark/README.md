@@ -146,3 +146,23 @@ python tools/benchmark/scale.py --root /tmp/ueler_bench/scale --out /tmp/ueler_b
 ```
 
 The default ladder is 125, 250, 500, 1 000 and 2 000 FOVs at 2 000 cells each (250 000 to 4 000 000 cells), 256 × 256 px images with 6 channels, a 12 GB memory cap, 30 minutes per run and 10 s per operation. Datasets are generated once into `--root` and reused.
+
+## UELer on a remote server, from a browser
+
+The scripts above time the kernel. When UELer and its data run on a server (a cluster's JupyterHub, VS Code connected to a remote kernel) and the user works in a local browser, every frame also crosses the network and is decoded by the browser; that needs a real browser and a person at it. `remote_session.ipynb` walks through one measured session, using `remote_kit.py`:
+
+- `use_version("3c80506")` or `use_version("working tree")` before `import ueler`: the older commit is taken out of git as `compare.py` does. Restart the kernel to switch versions.
+- `attach_timer(viewer)`: `LatencyTimer` loaded from this repository's `ueler/viewer/latency_timer.py` by file path, so the same timer measures every version (3c80506 predates it; it hooks only the figure canvas and `update_display`, which both versions have).
+- `LinkProbe()`: round-trip time and kernel → browser throughput over widget messages, the channel the frames take, so it works in JupyterLab, the classic Notebook and VS Code.
+- The interactions are listed in the notebook (`remote_kit.INTERACTIONS`): pan, rectangle zoom, adding a channel, mask outlines, a cold and a warm FOV switch, three times each, a few seconds apart.
+- `save(...)` writes the session to JSON, with the text pasted from the timer panel's copy box.
+
+Run sessions alternately (old, new, old, new), at least three per version, on the same dataset, browser and network. Then:
+
+```bash
+python tools/benchmark/remote_report.py path/to/sessions --out remote_report.md
+```
+
+gives the median of each browser-side measure per version and setup, with the link measured in the same sessions next to it.
+
+For the kernel side on the server, run `compare.py`, `cells.py` or `scale.py` in a terminal on the server, with the data on the server's storage.

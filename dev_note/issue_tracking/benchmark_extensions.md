@@ -1,6 +1,6 @@
 # Benchmark extensions: cell-table operations, scale, remote data
 
-**Status:** steps 1–4 built 2026-12-22 (step 4 commit pending): datasets with tables, `compat.py`, the cell-table scenarios and their before/after comparison, the breaking-point search. Next: the remote-server protocol (step 5), then the runs.
+**Status:** steps 1–5 built 2026-12-22 (step 5 commit pending). Next: the runs (step 7) — the local S/M/L comparisons and the scaling ladder on the developer machine; remote sessions on the server, done by hand.
 
 ## Problem
 
@@ -120,3 +120,39 @@ python tools/benchmark/scale.py --root <folder> --out <folder> --fovs 2 4 8 --ce
 ```
 - ✅ 1896 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
 - ✅ A tiny ladder ran on 3c80506 and the working tree; with a cap below the viewer's footprint both were stopped in "show the viewer", and the larger steps were listed as not run
+
+---
+
+## **Update Summary: step 5 — the remote-server kit (commit pending)**
+
+What a user waits for when UELer runs on a server and they work in a local browser: from each input to the frame decoded on screen, network included, for both versions.
+
+---
+
+### **Actions Taken**
+- **`remote_kit.py`.**
+  `use_version(ref)` puts the working tree, or an older commit extracted with `compare.extract`, first on `sys.path`; it refuses once `ueler` is imported, since a kernel cannot swap packages. `loaded_version()` says where `ueler` came from, so a session shows that the switch took effect. `attach_timer(viewer)` loads `ueler/viewer/latency_timer.py` from this repository by file path: one timer for every version, rather than a copy that could drift. It hooks only `viewer.image_display.fig.canvas` and `viewer.update_display`, which 3c80506 has; checked by attaching it to a 3c80506 viewer. Importing the kit imports neither `ueler` nor `run.py`, which switches matplotlib to Agg; the kit records the machine itself.
+- **`LinkProbe`.**
+  An `anywidget` widget whose front end acknowledges each message: 20 empty pings, then 5 messages of 2 MB, one at a time; a payload's time minus the median round trip is its transfer time. Over widget messages because that is the channel the frames take, and because it works in VS Code, which has no HTTP server the browser could time; timing a file download from the Jupyter server was ruled out for that reason. Results arrive while the kernel is idle, so they are read in a later cell. Its front-end half can only be checked in a browser: not yet done.
+- **`remote_session.ipynb`.**
+  One session per run: settings (version, dataset, a free-text setup name, output folder), the viewer, the probe, the timer, the list of interactions (`remote_kit.INTERACTIONS`: pan, rectangle zoom, add a channel, mask outlines, a cold and a warm FOV switch, three times each), the browser panel's text pasted back, and `save`. The browser-side numbers come from the panel's copy box because the panel has no channel back to the kernel.
+- **`remote_report.py`.**
+  Reads the saved sessions, groups them by setup and version, and gives the median of each browser-side measure, the change between two versions, and the link measured in the same sessions.
+
+---
+
+### **Files Changed**
+- `tools/benchmark/remote_kit.py`, `tools/benchmark/remote_report.py`, `tools/benchmark/remote_session.ipynb` — new.
+- `tools/benchmark/scale.py` — closes the child's stderr pipe.
+- `tools/benchmark/README.md` — the remote section.
+- `tests/test_benchmark_tools.py` — browser text parsing, the probe's message sequence (with a fake widget), save → report.
+
+---
+
+### **Tests**
+```bash
+python tools/run_test_suite.py --max-skips 0
+```
+- ✅ 1899 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
+- ✅ `use_version` + `attach_timer` on 3c80506 (0.5.2a1) and the working tree (0.6.3a3), in separate processes
+- ⏳ The probe and a full session in a real browser on a remote server
