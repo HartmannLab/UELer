@@ -1,4 +1,17 @@
 ### v0.6.3-alpha3
+**Selecting cells no longer scans the whole cell table**
+
+- After every click and lasso the viewer turns the selected masks into cell-table rows, for the plots and the selection bar. That compared the whole FOV column each time (`viewer_selection_indices`, `cells_in_shown_fov`), so it cost about 70 ms at 1 M rows and 0.3 s at 4 M, however few cells were selected. Each FOV's rows are now indexed once when a table is attached (`set_cell_table`, about 20 ms per million rows) and looked up per FOV through `_chart_common.fov_row_positions`; on 1 M rows the step takes 2 ms. The index is rebuilt when the table is replaced, rows are added or removed, the FOV column is reassigned or the FOV key changes; a FOV value edited in place so that a row moves into another FOV is the one change it does not see until then.
+- Tests: `tests/test_fov_row_positions.py` (16). Record: `dev_note/issue_tracking/benchmark_extensions.md`.
+
+**Benchmark results: render path, cell-table operations and scaling, against 3c80506**
+
+- Run on an Apple M3 Pro (18 GB RAM, internal SSD), 3 runs per version; results in `dev_note/benchmarks/` (`render_SML_vs_3c80506`, `cells_SML_vs_3c80506`, `scale_vs_3c80506`).
+- **Render path:** 28–87 % faster on every operation on the S, M and L datasets at pixel ratio 1 and 2; panning gains most (one frame until the correct image instead of two). The *sharp frame after letting go* row measures different work in the two versions and is explained in the record.
+- **Cell-table operations:** CSV and Parquet loading up to 39 % faster; the gallery, the write-back and memory unchanged; the lasso 5–16 % slower after the fix above, from the full frame it sends.
+- **Scaling (250 000 to 16 000 000 cells):** neither version runs out of memory (6.4 GB at 16 M cells) or time; both pass 10 s at 16 M cells, on loading the CSV table (about 1.1 s per million rows).
+- Record: `dev_note/issue_tracking/benchmark_extensions.md`.
+
 **Benchmark: UELer on a remote server, measured from the browser**
 
 - **New `tools/benchmark/remote_session.ipynb` and `remote_kit.py`:** one measured session per version, run on the server while the user works in a local browser. `use_version` loads the working tree or an older commit (default 3c80506) before `import ueler`; `attach_timer` attaches `LatencyTimer` from this repository's file, so the same timer measures both versions; `LinkProbe` measures round trip and throughput between the browser and the kernel over widget messages, which works in JupyterLab, Notebook and VS Code; `save` writes the session with the timer panel's text.

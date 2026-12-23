@@ -1,6 +1,6 @@
 # Benchmark extensions: cell-table operations, scale, remote data
 
-**Status:** steps 1–5 built 2026-12-22 (step 5 commit pending). Next: the runs (step 7) — the local S/M/L comparisons and the scaling ladder on the developer machine; remote sessions on the server, done by hand.
+**Status:** steps 1–5 built 2026-12-22; step 7 (the local runs) done 2026-12-23, with a fix for the cost they found in turning a selection into table rows. Remaining: remote sessions on the server, done by hand (the first real test of the link probe).
 
 ## Problem
 
@@ -156,3 +156,61 @@ python tools/run_test_suite.py --max-skips 0
 - ✅ 1899 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
 - ✅ `use_version` + `attach_timer` on 3c80506 (0.5.2a1) and the working tree (0.6.3a3), in separate processes
 - ⏳ The probe and a full session in a real browser on a remote server
+
+---
+
+## **Update Summary: step 7 — the local runs, and the selection lookup they exposed (commit pending)**
+
+The S, M and L datasets and the scaling ladder were run on the developer machine for 3c80506 and the working tree. One operation came out slower in the working tree: the lasso on a large table. It was traced and fixed, and the cell-table comparison and the ladder were run again with the fix. Machine: Apple M3 Pro, 12 CPUs, 18 GB RAM, internal SSD (APFS), macOS 26.7, Python 3.10, pandas 2.3.3, anndata 0.11.4.
+
+---
+
+### **Actions Taken**
+- **Render path, S/M/L at device pixel ratio 1 and 2, 3 runs per version** (`dev_note/benchmarks/render_SML_vs_3c80506.md`).
+  Every operation is faster in the working tree. Panning gains most (63–87 %), since the old version sends two frames until the correct image and the working tree one, and at pixel ratio 2 sends about 1 MB per pan step against about 150 KB. Zoom, adding a channel, mask outlines and FOV switches are 28–66 % faster. The one row showing an increase, *sharp frame after letting go* (+229 % to +322 %), measures different work in the two versions: the old one sends a 1–6 KB diff frame after the release, since its last drag step was already sharp; the working tree sends coarse frames while dragging and the full sharp frame (0.3–1 MB, 34–126 ms) after it, as described in `render_path_performance.md`.
+
+  | Operation (M, pixel ratio 2) | 3c80506 (ms) | Working tree (ms) | Change |
+  | --- | --- | --- | --- |
+  | Pan, one step | 284 | 36 | −87 % |
+  | Pan with mask outlines shown | 320 | 48 | −85 % |
+  | Zoom to a rectangle | 195 | 105 | −46 % |
+  | Add a marker channel | 326 | 172 | −47 % |
+  | Switch FOV, first visit | 507 | 260 | −49 % |
+  | Switch FOV, visited before | 262 | 134 | −49 % |
+
+- **Cell-table operations, S/M/L × CSV/Parquet/h5ad, 3 runs per version** (`dev_note/benchmarks/cells_SML_vs_3c80506.md`, after the fix).
+  Loading a CSV or Parquet table is 30–39 % faster on S, and Parquet 24 % faster on M; CSV on M and L, and h5ad everywhere, are within 8 %. The gallery and the write-back are within ±9 %, opening the viewer with its plugins within ±5 %, and peak memory within 4 %. The lasso is 5–16 % slower (on L 62 ms against 54 ms): the outlines take the same time, and the difference is the full PNG frame the working tree sends where the old version sent a small diff.
+- **The lasso cost that grew with the table, and its fix.**
+  Before the fix the lasso on L took 126 ms against 54 ms, and on the ladder 0.3 s at 4 M cells while 3c80506 stayed near zero. A profile put 70 ms of it in `publish_image_selection`, the step that tells the selection hub (and through it the plots and the selection bar) what was selected — work 3c80506 does not do. `viewer_selection_indices` converted the whole FOV column to strings and compared it, and `cells_in_shown_fov` ran `isin` over the whole index, so the cost followed the table's length, not the selection's size. Both now use `_chart_common.fov_row_positions`, an index of each FOV's row positions built in one pass (`factorize` and one stable sort, about 20 ms per million rows, half the cost of grouping on strings) when `set_cell_table` attaches a table, and looked up per FOV afterwards. The selection report went from 70 ms to 2 ms on L.
+  - **Rebuilt when:** the table object is replaced (held by weak reference, so a replaced table is not kept alive), its length changes, the FOV column is assigned anew (the column's data pointer, or its extension array, changes), the FOV key changes, or the rows cached for a FOV no longer all carry it (checked on that FOV's rows only). A FOV that has no rows in the cache also rebuilds, so a selection in such a FOV pays the old full pass.
+  - **Not detected:** a FOV value edited in place so that a row joins another FOV. Catching that needs a pass over the column on every lookup, which is the cost being removed; UELer itself never edits FOV values in place (plugins add or drop columns, or replace the table), and the docstring and `topic_plugin_development.md` say so.
+  - **Considered and ruled out:** keeping a strong reference to the table for the identity check (it would hold a replaced table, possibly gigabytes, until the next lookup), and keying on `id(table)` alone (an id can be reused after the old table is freed).
+- **Scaling ladder, 125 to 8 000 FOVs at 2 000 cells each (250 000 to 16 000 000 cells), 256² px, 6 channels, CSV, 12 GB cap, 10 s *too slow* mark** (`dev_note/benchmarks/scale_vs_3c80506.md`, after the fix).
+  Neither version runs out of memory or time. Both pass the 10 s mark at the last step only, on loading the CSV table (18.2 s working tree, 18.3 s 3c80506); loading costs about 1.1 s per million rows from CSV in both, so the limit lies between 8 M and 16 M cells. Everything else stays flat: the lasso, the gallery and opening the viewer are under 1.1 s at 16 M cells; the write-back reaches 9.9 s. Peak memory is 6.4 GB at 16 M cells against 6.0 GB for 3c80506; the difference of 0.3–0.4 GB from 4 M cells up was there before the fix and is not explained by the lookup (its index is 8 bytes per row) — not yet traced.
+
+  | Cells | Version | Load table (s) | Lasso (s) | Write back (s) | Peak memory (GB) |
+  | --- | --- | --- | --- | --- | --- |
+  | 4 M | 3c80506 | 4.6 | 0.0 | 2.5 | 1.89 |
+  | 4 M | working tree | 4.5 | 0.0 | 2.5 | 2.20 |
+  | 8 M | 3c80506 | 9.5 | 0.0 | 5.3 | 3.31 |
+  | 8 M | working tree | 8.9 | 0.0 | 5.3 | 3.34 |
+  | 16 M | 3c80506 | **18.3** | 0.0 | 9.9 | 6.02 |
+  | 16 M | working tree | **18.2** | 0.0 | 9.9 | 6.38 |
+
+---
+
+### **Files Changed**
+- `ueler/viewer/plugin/_chart_common.py` — `fov_row_positions` (with `_positions_by_value` and `_column_fingerprint`); `viewer_selection_indices` looks up one FOV's rows.
+- `ueler/viewer/main_viewer.py` — `set_cell_table` builds the index (`_index_fov_rows`); `cells_in_shown_fov` counts within the shown FOV's rows.
+- `tests/test_fov_row_positions.py` — new: positions per FOV, one pass serving later lookups, values printing alike, missing and categorical FOVs, every rebuild trigger, no strong reference to a replaced table, the index built by `set_cell_table`, and both callers.
+- `dev_note/benchmarks/render_SML_vs_3c80506.*`, `cells_SML_vs_3c80506.*`, `scale_vs_3c80506.*` — the results (Markdown and JSON).
+- `dev_note/topic_plugin_development.md` — Pattern 5 names the lookup and what it does not see.
+
+---
+
+### **Tests**
+```bash
+python tools/run_test_suite.py --max-skips 0
+```
+- ✅ 1915 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
+- ✅ Profile of the lasso on L: the selection report 70 ms → 2 ms

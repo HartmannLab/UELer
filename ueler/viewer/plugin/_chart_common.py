@@ -11,6 +11,7 @@ stays consistent.
 from __future__ import annotations
 
 import logging
+import weakref
 from dataclasses import dataclass, field
 from typing import Iterable, List, Optional, Sequence, Set, Union
 
@@ -221,6 +222,78 @@ def sync_mask_highlights_from_selection(
             traceback.print_exc()
 
 
+_EMPTY_POSITIONS = np.empty(0, dtype=np.intp)
+
+
+def fov_row_positions(viewer, fov) -> np.ndarray:
+    """Return the row positions (for ``iloc``) of the cell-table rows of *fov*.
+
+    A selection is translated to table rows after every click and lasso; doing
+    that with a pass over the whole FOV column cost ~70 ms at 1 M rows and grew
+    with the table, however few cells were selected. The positions of every
+    FOV are found in one pass and kept on the viewer, so a lookup then touches
+    only that FOV's rows.
+
+    The cache is rebuilt when the table object is replaced, its length changes,
+    the FOV column is assigned anew or another column becomes the FOV key; and
+    when the rows it holds for *fov* no longer all belong to it, which is
+    checked on that FOV's rows only. A row whose FOV value is edited in place
+    into another FOV is the one change not seen until a rebuild; UELer itself
+    never edits FOV values in place (it adds or drops annotation columns, or
+    replaces the table). FOVs are compared as strings, as the selection
+    triples record them.
+    """
+    cell_table = getattr(viewer, "cell_table", None)
+    fov_col = getattr(viewer, "fov_key", None)
+    if cell_table is None or fov_col not in getattr(cell_table, "columns", ()):
+        return _EMPTY_POSITIONS
+    fov = str(fov)
+    column = cell_table[fov_col]
+    key = (len(cell_table), fov_col, _column_fingerprint(column))
+
+    cached = getattr(viewer, "_fov_row_positions_cache", None)
+    if cached is not None and cached[0] == key and cached[2]() is cell_table:
+        positions = cached[1].get(fov)
+        if positions is not None and (cell_table[fov_col].iloc[positions].astype(str) == fov).all():
+            return positions
+        # Unknown FOV, or its rows changed: rebuild once (a FOV with no rows pays the full pass).
+
+    positions_by_fov = _positions_by_value(column)
+    try:
+        # A weak reference: the cache must not keep a replaced table alive.
+        viewer._fov_row_positions_cache = (key, positions_by_fov, weakref.ref(cell_table))
+    except Exception:  # a viewer that takes no attributes, or a table without weakrefs: no cache
+        pass
+    return positions_by_fov.get(fov, _EMPTY_POSITIONS)
+
+
+def _positions_by_value(column) -> dict:
+    """Map ``str(value)`` to the row positions holding it, in one pass over *column*.
+
+    ``factorize`` plus one stable sort is about twice as fast as grouping on
+    the column converted to strings. Values that print alike (``3`` and
+    ``"3"``) share one entry; missing values are left out.
+    """
+    codes, uniques = pd.factorize(column, sort=False)
+    present = codes >= 0
+    rows = np.flatnonzero(present).astype(np.intp, copy=False)
+    codes = codes[present]
+    order = np.argsort(codes, kind="stable")
+    bounds = np.cumsum(np.bincount(codes, minlength=len(uniques)))[:-1]
+    result: dict = {}
+    for value, positions in zip(uniques, np.split(rows[order], bounds)):
+        key = str(value)
+        result[key] = np.sort(np.concatenate([result[key], positions])) if key in result else positions
+    return result
+
+
+def _column_fingerprint(column) -> int:
+    """Identify the array behind *column*: it changes when the column is assigned anew."""
+    if isinstance(column.dtype, np.dtype):  # NumPy-backed: the data pointer of its block
+        return column.to_numpy().__array_interface__["data"][0]
+    return id(column.array)  # an extension array (categorical, Arrow string, …) is one object
+
+
 def viewer_selection_indices(viewer) -> Set[Union[int, str]]:
     """Return the cell-table row indices of the cells selected *in the image* (#135).
 
@@ -259,13 +332,14 @@ def viewer_selection_indices(viewer) -> Set[Union[int, str]]:
                 continue
             by_fov.setdefault(str(fov), set()).add(int(mask_id))
 
-        fov_series = cell_table[fov_col].astype(str)
         indices: Set[Union[int, str]] = set()
         for fov, mask_ids in by_fov.items():
+            positions = fov_row_positions(viewer, fov)
+            if not len(positions):
+                continue
             wanted = set(mask_ids) | {str(mask_id) for mask_id in mask_ids}
-            rows = cell_table.index[
-                (fov_series == fov) & cell_table[lbl_col].isin(wanted)
-            ]
+            labels = cell_table[lbl_col].iloc[positions]
+            rows = cell_table.index[positions[labels.isin(wanted).to_numpy()]]
             indices.update(rows.tolist())
         return normalize_indices(indices)
     except Exception:
@@ -463,6 +537,7 @@ __all__ = [
     "subset_options_for",
     "sync_mask_highlights_from_selection",
     "viewer_selection_indices",
+    "fov_row_positions",
     "normalize_indices",
     "numeric_columns",
     "ChannelSelector",

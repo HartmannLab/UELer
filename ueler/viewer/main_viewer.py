@@ -1769,10 +1769,14 @@ class ImageMaskViewer:
         if getattr(self, "_map_mode_active", False):
             return None
         try:
+            from ueler.viewer.plugin import _chart_common
+
             current = self.ui_component.image_selector.value
-            table = self.cell_table
-            rows = table.loc[table.index.isin(list(indices)), self.fov_key]
-            return int((rows.astype(str) == str(current)).sum())
+            if self.cell_table is None or self.fov_key not in self.cell_table.columns:
+                return None
+            # Only this FOV's rows are searched, not the whole table (see fov_row_positions).
+            positions = _chart_common.fov_row_positions(self, current)
+            return int(self.cell_table.index[positions].isin(list(indices)).sum())
         except Exception:
             return None
 
@@ -7128,6 +7132,7 @@ class ImageMaskViewer:
                 len(provenance["var"]),
                 len(provenance["obsm"]),
             )
+            self._index_fov_rows()
             return
 
         if layer is not None or obsm_keys is not None:
@@ -7147,6 +7152,24 @@ class ImageMaskViewer:
             # "no" and letting the plugin draw nothing (#141).
             cell_table = cell_table_source.guarded_frame(cell_table, source.schema)
         self.cell_table = cell_table
+        self._index_fov_rows()
+
+    def _index_fov_rows(self) -> None:
+        """Find each FOV's rows now, while the table loads, not on the first click or lasso.
+
+        Turning a selection into table rows looks up one FOV's rows (see
+        ``_chart_common.fov_row_positions``); the index behind it takes one pass
+        over the FOV column (about 20 ms per million rows). Built lazily anyway
+        if this fails or the FOV key changes later.
+        """
+        if self.cell_table is None or getattr(self, "fov_key", None) not in self.cell_table.columns:
+            return
+        try:
+            from ueler.viewer.plugin import _chart_common
+
+            _chart_common.fov_row_positions(self, "")
+        except Exception:
+            logger.debug("[cell table] indexing rows by FOV failed.", exc_info=True)
 
     def sync_cell_table_to_adata(self):
         """Push plugin-added/edited columns back into ``cell_table_adata.obs``.

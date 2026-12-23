@@ -411,6 +411,8 @@ highlight back**: `set_mask_ids` *replaces* `selected_masks_label` with the curr
 projection of what it was given, so echoing a received selection would overwrite the user's
 own — which is why the scatter and histogram entry points carry a `push_highlight` flag.
 
+The translation looks up one FOV's rows at a time through `_chart_common.fov_row_positions(viewer, fov)`, an index of every FOV's row positions built in one pass when the table is attached (`set_cell_table`) and kept on the viewer. It is rebuilt when the table is replaced, rows are added or removed, the FOV column is assigned anew or the FOV key changes, or a FOV's cached rows no longer all carry that FOV. A plugin that needs a FOV's rows should use it rather than comparing the whole FOV column, which costs about 20 ms per million rows on every call. The one change it does not see until a rebuild is a FOV value edited in place so that the row joins another FOV.
+
 ### Pattern 6 — Publish to, or read from, the current selection
 
 `viewer.selection_hub` (`ueler/viewer/selection.py`) holds the latest selection from any view, as cell-table row indices, and logs every selection for ◀ ▶ and for saved cell sets. A plugin that lets the user select cells publishes after a selection the user made, with a JSON-ready *recipe* saying how it was made:

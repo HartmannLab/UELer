@@ -1,0 +1,1530 @@
+{
+  "suite": "cells",
+  "before": {
+    "ref": "3c80506",
+    "commit": "3c80506"
+  },
+  "runs": 3,
+  "environment": {
+    "platform": "macOS-26.7.3-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "cpu_count": 12,
+    "ram_gb": 18.0,
+    "python": "3.10.20",
+    "packages": {
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "pyarrow": "25.0.1",
+      "dask": "2026.7.1",
+      "matplotlib": "3.10.9",
+      "ipympl": "0.10.0",
+      "ipywidgets": "8.1.8",
+      "tifffile": "2025.5.10",
+      "anndata": "0.11.4"
+    },
+    "ueler_commit": "8426739",
+    "ueler_dirty": true,
+    "ueler_src": "external",
+    "data_storage": {
+      "mountpoint": "/",
+      "fstype": "apfs"
+    }
+  },
+  "blocks": [
+    {
+      "dataset": "4 FOVs, 1024\u00d71024 px, 10 channels, 3,000 cells/FOV",
+      "table_format": "csv",
+      "before": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 100.2,
+          "wall_ms_runs": [
+            100.18,
+            95.78,
+            106.65
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 396.0,
+          "wall_ms_runs": [
+            396.02,
+            361.55,
+            399.15
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 230.6,
+          "wall_ms_runs": [
+            230.62,
+            226.85,
+            244.85
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 184.5,
+          "wall_ms_runs": [
+            184.46,
+            173.42,
+            232.03
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 884.4,
+          "wall_ms_runs": [
+            884.42,
+            847.65,
+            973.9
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 196.4,
+          "wall_ms_runs": [
+            196.42,
+            188.97,
+            202.53
+          ]
+        },
+        "_peak_rss_mb": 517.6
+      },
+      "after": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 61.4,
+          "wall_ms_runs": [
+            63.83,
+            61.33,
+            61.41
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 380.4,
+          "wall_ms_runs": [
+            382.51,
+            375.51,
+            380.4
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 244.8,
+          "wall_ms_runs": [
+            244.75,
+            256.18,
+            243.49
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 172.3,
+          "wall_ms_runs": [
+            175.03,
+            170.28,
+            172.34
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 857.7,
+          "wall_ms_runs": [
+            896.11,
+            852.75,
+            857.7
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 200.0,
+          "wall_ms_runs": [
+            202.61,
+            198.45,
+            199.99
+          ]
+        },
+        "_peak_rss_mb": 528.1
+      }
+    },
+    {
+      "dataset": "4 FOVs, 1024\u00d71024 px, 10 channels, 3,000 cells/FOV",
+      "table_format": "parquet",
+      "before": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 116.0,
+          "wall_ms_runs": [
+            119.45,
+            114.7,
+            115.95
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 357.6,
+          "wall_ms_runs": [
+            357.52,
+            357.63,
+            357.82
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 227.8,
+          "wall_ms_runs": [
+            227.48,
+            227.82,
+            239.18
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 178.3,
+          "wall_ms_runs": [
+            178.26,
+            175.01,
+            178.6
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 861.1,
+          "wall_ms_runs": [
+            872.07,
+            854.91,
+            861.07
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 196.8,
+          "wall_ms_runs": [
+            194.53,
+            196.82,
+            204.2
+          ]
+        },
+        "_peak_rss_mb": 529.4
+      },
+      "after": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 80.8,
+          "wall_ms_runs": [
+            78.87,
+            80.97,
+            80.84
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 374.1,
+          "wall_ms_runs": [
+            373.01,
+            374.83,
+            374.07
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 243.0,
+          "wall_ms_runs": [
+            242.97,
+            255.24,
+            243.02
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 173.2,
+          "wall_ms_runs": [
+            173.16,
+            175.86,
+            167.62
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 824.3,
+          "wall_ms_runs": [
+            823.61,
+            833.3,
+            824.32
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 204.5,
+          "wall_ms_runs": [
+            204.51,
+            200.7,
+            204.77
+          ]
+        },
+        "_peak_rss_mb": 515.7
+      }
+    },
+    {
+      "dataset": "4 FOVs, 1024\u00d71024 px, 10 channels, 3,000 cells/FOV",
+      "table_format": "h5ad",
+      "before": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 265.9,
+          "wall_ms_runs": [
+            270.06,
+            263.75,
+            265.95
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 366.6,
+          "wall_ms_runs": [
+            365.46,
+            366.74,
+            366.64
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 226.7,
+          "wall_ms_runs": [
+            226.68,
+            226.2,
+            238.62
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 174.8,
+          "wall_ms_runs": [
+            174.85,
+            174.76,
+            174.33
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 851.1,
+          "wall_ms_runs": [
+            865.27,
+            844.1,
+            851.14
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 7.2,
+          "wall_ms_runs": [
+            7.09,
+            7.31,
+            7.21
+          ]
+        },
+        "_peak_rss_mb": 523.3
+      },
+      "after": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 258.7,
+          "wall_ms_runs": [
+            229.72,
+            261.17,
+            258.68
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 354.5,
+          "wall_ms_runs": [
+            379.42,
+            354.5,
+            352.59
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 256.0,
+          "wall_ms_runs": [
+            256.76,
+            256.01,
+            247.35
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 175.8,
+          "wall_ms_runs": [
+            176.17,
+            175.81,
+            171.59
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 826.9,
+          "wall_ms_runs": [
+            843.58,
+            826.88,
+            819.17
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 7.4,
+          "wall_ms_runs": [
+            7.7,
+            7.38,
+            7.28
+          ]
+        },
+        "_peak_rss_mb": 516.4
+      }
+    },
+    {
+      "dataset": "50 FOVs, 1024\u00d71024 px, 10 channels, 5,000 cells/FOV",
+      "table_format": "csv",
+      "before": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 481.2,
+          "wall_ms_runs": [
+            488.41,
+            481.25,
+            478.08
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 383.2,
+          "wall_ms_runs": [
+            383.23,
+            381.9,
+            384.36
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 347.1,
+          "wall_ms_runs": [
+            339.95,
+            347.53,
+            347.08
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 174.4,
+          "wall_ms_runs": [
+            174.36,
+            171.43,
+            176.65
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 893.8,
+          "wall_ms_runs": [
+            896.36,
+            853.09,
+            893.79
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 292.3,
+          "wall_ms_runs": [
+            292.44,
+            291.69,
+            292.26
+          ]
+        },
+        "_peak_rss_mb": 639.8
+      },
+      "after": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 451.0,
+          "wall_ms_runs": [
+            459.17,
+            449.99,
+            450.96
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 400.8,
+          "wall_ms_runs": [
+            402.01,
+            400.67,
+            400.78
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 364.0,
+          "wall_ms_runs": [
+            356.32,
+            364.67,
+            363.98
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 171.9,
+          "wall_ms_runs": [
+            174.82,
+            171.94,
+            168.07
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 835.9,
+          "wall_ms_runs": [
+            835.86,
+            838.88,
+            805.19
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 291.0,
+          "wall_ms_runs": [
+            303.01,
+            287.46,
+            291.04
+          ]
+        },
+        "_peak_rss_mb": 649.7
+      }
+    },
+    {
+      "dataset": "50 FOVs, 1024\u00d71024 px, 10 channels, 5,000 cells/FOV",
+      "table_format": "parquet",
+      "before": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 116.7,
+          "wall_ms_runs": [
+            118.19,
+            115.89,
+            116.66
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 379.4,
+          "wall_ms_runs": [
+            379.4,
+            380.76,
+            379.1
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 358.9,
+          "wall_ms_runs": [
+            358.85,
+            346.16,
+            358.88
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 175.0,
+          "wall_ms_runs": [
+            177.23,
+            175.01,
+            170.27
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 854.3,
+          "wall_ms_runs": [
+            867.04,
+            854.28,
+            842.88
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 317.7,
+          "wall_ms_runs": [
+            325.93,
+            316.34,
+            317.68
+          ]
+        },
+        "_peak_rss_mb": 685.0
+      },
+      "after": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 88.5,
+          "wall_ms_runs": [
+            88.85,
+            88.48,
+            88.06
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 396.6,
+          "wall_ms_runs": [
+            396.57,
+            393.72,
+            399.39
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 376.4,
+          "wall_ms_runs": [
+            373.94,
+            376.38,
+            377.08
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 172.5,
+          "wall_ms_runs": [
+            166.47,
+            172.52,
+            172.56
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 822.5,
+          "wall_ms_runs": [
+            819.55,
+            822.59,
+            822.48
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 305.5,
+          "wall_ms_runs": [
+            305.49,
+            317.2,
+            305.52
+          ]
+        },
+        "_peak_rss_mb": 661.1
+      }
+    },
+    {
+      "dataset": "50 FOVs, 1024\u00d71024 px, 10 channels, 5,000 cells/FOV",
+      "table_format": "h5ad",
+      "before": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 349.3,
+          "wall_ms_runs": [
+            355.34,
+            349.34,
+            343.41
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 386.3,
+          "wall_ms_runs": [
+            386.9,
+            385.13,
+            386.29
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 348.6,
+          "wall_ms_runs": [
+            341.41,
+            348.57,
+            350.05
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 170.1,
+          "wall_ms_runs": [
+            168.73,
+            170.07,
+            177.87
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 847.9,
+          "wall_ms_runs": [
+            847.91,
+            818.09,
+            856.14
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 66.8,
+          "wall_ms_runs": [
+            64.44,
+            66.82,
+            69.76
+          ]
+        },
+        "_peak_rss_mb": 619.8
+      },
+      "after": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 346.8,
+          "wall_ms_runs": [
+            324.44,
+            349.66,
+            346.79
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 372.8,
+          "wall_ms_runs": [
+            401.53,
+            372.77,
+            371.43
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 366.1,
+          "wall_ms_runs": [
+            366.12,
+            374.04,
+            364.84
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 170.2,
+          "wall_ms_runs": [
+            170.58,
+            170.17,
+            169.65
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 821.1,
+          "wall_ms_runs": [
+            822.31,
+            810.92,
+            821.1
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 61.1,
+          "wall_ms_runs": [
+            61.04,
+            66.44,
+            61.12
+          ]
+        },
+        "_peak_rss_mb": 620.5
+      }
+    },
+    {
+      "dataset": "500 FOVs, 512\u00d7512 px, 10 channels, 2,000 cells/FOV",
+      "table_format": "csv",
+      "before": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 1687.6,
+          "wall_ms_runs": [
+            1749.81,
+            1687.61,
+            1677.01
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 399.2,
+          "wall_ms_runs": [
+            404.96,
+            399.23,
+            396.94
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 54.5,
+          "wall_ms_runs": [
+            55.2,
+            52.47,
+            54.5
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 128.5,
+          "wall_ms_runs": [
+            137.88,
+            121.79,
+            128.46
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 629.0,
+          "wall_ms_runs": [
+            674.3,
+            620.46,
+            628.97
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 663.7,
+          "wall_ms_runs": [
+            663.67,
+            636.19,
+            665.7
+          ]
+        },
+        "_peak_rss_mb": 1103.2
+      },
+      "after": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 1685.4,
+          "wall_ms_runs": [
+            1677.04,
+            1688.95,
+            1685.37
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 415.6,
+          "wall_ms_runs": [
+            413.61,
+            416.5,
+            415.65
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 62.4,
+          "wall_ms_runs": [
+            61.79,
+            64.72,
+            62.35
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 124.7,
+          "wall_ms_runs": [
+            124.72,
+            123.93,
+            137.61
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 604.2,
+          "wall_ms_runs": [
+            604.23,
+            588.17,
+            644.08
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 646.6,
+          "wall_ms_runs": [
+            646.56,
+            622.28,
+            679.62
+          ]
+        },
+        "_peak_rss_mb": 1079.5
+      }
+    },
+    {
+      "dataset": "500 FOVs, 512\u00d7512 px, 10 channels, 2,000 cells/FOV",
+      "table_format": "parquet",
+      "before": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 92.5,
+          "wall_ms_runs": [
+            115.92,
+            91.68,
+            92.54
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 395.8,
+          "wall_ms_runs": [
+            397.93,
+            395.8,
+            393.51
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 53.4,
+          "wall_ms_runs": [
+            52.3,
+            53.36,
+            54.14
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 125.5,
+          "wall_ms_runs": [
+            127.99,
+            125.55,
+            125.5
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 614.4,
+          "wall_ms_runs": [
+            614.43,
+            606.9,
+            615.81
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 721.4,
+          "wall_ms_runs": [
+            736.35,
+            712.72,
+            721.37
+          ]
+        },
+        "_peak_rss_mb": 1166.4
+      },
+      "after": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 99.7,
+          "wall_ms_runs": [
+            100.49,
+            99.73,
+            99.65
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 412.5,
+          "wall_ms_runs": [
+            412.51,
+            412.8,
+            412.23
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 61.7,
+          "wall_ms_runs": [
+            61.74,
+            63.27,
+            61.45
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 123.1,
+          "wall_ms_runs": [
+            121.38,
+            123.95,
+            123.13
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 588.2,
+          "wall_ms_runs": [
+            593.26,
+            588.24,
+            587.56
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 712.8,
+          "wall_ms_runs": [
+            712.82,
+            732.85,
+            699.1
+          ]
+        },
+        "_peak_rss_mb": 1212.0
+      }
+    },
+    {
+      "dataset": "500 FOVs, 512\u00d7512 px, 10 channels, 2,000 cells/FOV",
+      "table_format": "h5ad",
+      "before": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 654.0,
+          "wall_ms_runs": [
+            675.09,
+            635.98,
+            654.02
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 401.6,
+          "wall_ms_runs": [
+            401.61,
+            400.35,
+            402.99
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 53.2,
+          "wall_ms_runs": [
+            53.16,
+            53.9,
+            52.34
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 126.2,
+          "wall_ms_runs": [
+            125.89,
+            126.21,
+            126.84
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 608.6,
+          "wall_ms_runs": [
+            606.64,
+            608.6,
+            612.12
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 262.8,
+          "wall_ms_runs": [
+            262.8,
+            256.69,
+            267.23
+          ]
+        },
+        "_peak_rss_mb": 827.5
+      },
+      "after": {
+        "Load the cell table": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 674.3,
+          "wall_ms_runs": [
+            674.33,
+            678.83,
+            646.46
+          ]
+        },
+        "Show the viewer with the table (plugins built)": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 390.0,
+          "wall_ms_runs": [
+            388.36,
+            391.92,
+            390.02
+          ]
+        },
+        "Lasso around the central quarter": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 61.1,
+          "wall_ms_runs": [
+            61.1,
+            61.53,
+            60.94
+          ]
+        },
+        "Cell Gallery, 20 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 121.6,
+          "wall_ms_runs": [
+            121.56,
+            123.31,
+            121.24
+          ]
+        },
+        "Cell Gallery, 100 tiles": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 586.5,
+          "wall_ms_runs": [
+            587.18,
+            586.45,
+            580.19
+          ]
+        },
+        "Write the table back as h5ad": {
+          "ok": 3,
+          "of": 3,
+          "statuses": [
+            "ok"
+          ],
+          "wall_ms": 271.6,
+          "wall_ms_runs": [
+            235.15,
+            271.55,
+            272.38
+          ]
+        },
+        "_peak_rss_mb": 819.9
+      }
+    }
+  ]
+}

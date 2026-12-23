@@ -1,0 +1,676 @@
+{
+  "before": {
+    "ref": "3c80506",
+    "commit": "3c80506"
+  },
+  "settings": {
+    "before": "3c80506",
+    "fovs": [
+      125,
+      250,
+      500,
+      1000,
+      2000,
+      4000,
+      8000
+    ],
+    "cells_per_fov": 2000,
+    "size": 256,
+    "channels": 6,
+    "table_format": "csv",
+    "mem_cap_gb": 12.0,
+    "timeout_s": 1800.0,
+    "slow_s": 10.0,
+    "poll_s": 0.2
+  },
+  "environment": {
+    "platform": "macOS-26.7.3-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "cpu_count": 12,
+    "ram_gb": 18.0,
+    "python": "3.10.20",
+    "packages": {
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "pyarrow": "25.0.1",
+      "dask": "2026.7.1",
+      "matplotlib": "3.10.9",
+      "ipympl": "0.10.0",
+      "ipywidgets": "8.1.8",
+      "tifffile": "2025.5.10",
+      "anndata": "0.11.4"
+    },
+    "ueler_commit": "8426739",
+    "ueler_dirty": true,
+    "ueler_src": "external",
+    "data_storage": {
+      "mountpoint": "/",
+      "fstype": "apfs"
+    }
+  },
+  "steps": [
+    {
+      "label": "125 FOVs, 250,000 cells",
+      "dataset": {
+        "n_fovs": 125,
+        "size": 256,
+        "n_channels": 6,
+        "cells_per_fov": 2000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 250000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 9.6
+      },
+      "before": {
+        "outcome": "ok",
+        "seconds": 3.5,
+        "peak_rss_mb": 503.9,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1147.3
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 308.87
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 398.92
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 20.86
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 91.46
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 448.87
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 287.41
+          }
+        }
+      },
+      "after": {
+        "outcome": "ok",
+        "seconds": 3.5,
+        "peak_rss_mb": 511.1,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1075.5
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 302.32
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 392.25
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 27.23
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 88.6
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 428.64
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 289.16
+          }
+        }
+      }
+    },
+    {
+      "label": "250 FOVs, 500,000 cells",
+      "dataset": {
+        "n_fovs": 250,
+        "size": 256,
+        "n_channels": 6,
+        "cells_per_fov": 2000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 500000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 18.69
+      },
+      "before": {
+        "outcome": "ok",
+        "seconds": 3.9,
+        "peak_rss_mb": 607.7,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1069.9
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 585.17
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 395.77
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 22.11
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 91.51
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 436.23
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 414.05
+          }
+        }
+      },
+      "after": {
+        "outcome": "ok",
+        "seconds": 3.9,
+        "peak_rss_mb": 672.3,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1099.1
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 588.26
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 420.49
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 28.24
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 89.67
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 433.36
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 386.03
+          }
+        }
+      }
+    },
+    {
+      "label": "500 FOVs, 1,000,000 cells",
+      "dataset": {
+        "n_fovs": 500,
+        "size": 256,
+        "n_channels": 6,
+        "cells_per_fov": 2000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 1000000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 36.45
+      },
+      "before": {
+        "outcome": "ok",
+        "seconds": 4.7,
+        "peak_rss_mb": 944.0,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1087.8
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 1133.99
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 397.09
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 21.89
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 92.12
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 448.88
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 643.65
+          }
+        }
+      },
+      "after": {
+        "outcome": "ok",
+        "seconds": 4.7,
+        "peak_rss_mb": 949.9,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1104.0
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 1147.3
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 412.46
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 27.95
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 91.45
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 439.56
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 620.12
+          }
+        }
+      }
+    },
+    {
+      "label": "1,000 FOVs, 2,000,000 cells",
+      "dataset": {
+        "n_fovs": 1000,
+        "size": 256,
+        "n_channels": 6,
+        "cells_per_fov": 2000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 2000000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 72.9
+      },
+      "before": {
+        "outcome": "ok",
+        "seconds": 6.6,
+        "peak_rss_mb": 1305.6,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1115.0
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 2296.49
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 444.79
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 22.81
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 103.96
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 463.92
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 1235.95
+          }
+        }
+      },
+      "after": {
+        "outcome": "ok",
+        "seconds": 6.8,
+        "peak_rss_mb": 1399.6,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1155.7
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 2277.3
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 458.17
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 28.22
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 92.97
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 442.38
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 1236.25
+          }
+        }
+      }
+    },
+    {
+      "label": "2,000 FOVs, 4,000,000 cells",
+      "dataset": {
+        "n_fovs": 2000,
+        "size": 256,
+        "n_channels": 6,
+        "cells_per_fov": 2000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 4000000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 145.1
+      },
+      "before": {
+        "outcome": "ok",
+        "seconds": 10.4,
+        "peak_rss_mb": 1938.8,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1212.1
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 4599.26
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 542.13
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 21.77
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 94.04
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 457.23
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 2532.79
+          }
+        }
+      },
+      "after": {
+        "outcome": "ok",
+        "seconds": 10.6,
+        "peak_rss_mb": 2248.4,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1223.4
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 4534.07
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 554.76
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 27.06
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 90.62
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 460.21
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 2483.54
+          }
+        }
+      }
+    },
+    {
+      "label": "4,000 FOVs, 8,000,000 cells",
+      "dataset": {
+        "n_fovs": 4000,
+        "size": 256,
+        "n_channels": 6,
+        "cells_per_fov": 2000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 8000000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 289.64
+      },
+      "before": {
+        "outcome": "ok",
+        "seconds": 19.5,
+        "peak_rss_mb": 3389.1,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1957.4
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 9544.49
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 771.83
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 21.58
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 97.57
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 453.38
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 5277.65
+          }
+        }
+      },
+      "after": {
+        "outcome": "ok",
+        "seconds": 18.5,
+        "peak_rss_mb": 3423.9,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1524.3
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 8929.06
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 760.21
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 27.44
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 88.7
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 445.73
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 5280.36
+          }
+        }
+      }
+    },
+    {
+      "label": "8,000 FOVs, 16,000,000 cells",
+      "dataset": {
+        "n_fovs": 8000,
+        "size": 256,
+        "n_channels": 6,
+        "cells_per_fov": 2000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 16000000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 581.83
+      },
+      "before": {
+        "outcome": "too slow",
+        "seconds": 34.1,
+        "peak_rss_mb": 6160.9,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 2719.2
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 18318.88
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 1134.74
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 22.47
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 95.71
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 449.1
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 9949.83
+          }
+        },
+        "too_slow": [
+          "load_table"
+        ]
+      },
+      "after": {
+        "outcome": "too slow",
+        "seconds": 33.7,
+        "peak_rss_mb": 6533.4,
+        "steps": {
+          "construct": {
+            "status": "ok",
+            "wall_ms": 1790.0
+          },
+          "load_table": {
+            "status": "ok",
+            "wall_ms": 18237.96
+          },
+          "show_viewer": {
+            "status": "ok",
+            "wall_ms": 1135.41
+          },
+          "lasso_select": {
+            "status": "ok",
+            "wall_ms": 28.04
+          },
+          "gallery_20": {
+            "status": "ok",
+            "wall_ms": 94.72
+          },
+          "gallery_100": {
+            "status": "ok",
+            "wall_ms": 477.63
+          },
+          "write_back": {
+            "status": "ok",
+            "wall_ms": 9913.38
+          }
+        },
+        "too_slow": [
+          "load_table"
+        ]
+      }
+    }
+  ]
+}

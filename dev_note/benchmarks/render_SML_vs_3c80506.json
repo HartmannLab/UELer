@@ -1,0 +1,1283 @@
+{
+  "before": {
+    "ref": "3c80506",
+    "commit": "3c80506"
+  },
+  "runs": 3,
+  "environment": {
+    "platform": "macOS-26.7.3-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "cpu_count": 12,
+    "ram_gb": 18.0,
+    "python": "3.10.20",
+    "packages": {
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "pyarrow": "25.0.1",
+      "dask": "2026.7.1",
+      "matplotlib": "3.10.9",
+      "ipympl": "0.10.0",
+      "ipywidgets": "8.1.8",
+      "tifffile": "2025.5.10",
+      "anndata": "0.11.4"
+    },
+    "ueler_commit": "8426739",
+    "ueler_dirty": false,
+    "ueler_src": "external",
+    "data_storage": {
+      "mountpoint": "/",
+      "fstype": "apfs"
+    }
+  },
+  "blocks": [
+    {
+      "dataset": "4 FOVs, 1024\u00d71024 px, 10 channels, 3,000 cells/FOV",
+      "display": "600 CSS px \u00d7 1 = 600 px",
+      "before": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 193.6,
+          "latency_ms_runs": [
+            193.24,
+            193.57,
+            201.9
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 309.1
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 96.0,
+          "latency_ms_runs": [
+            96.31,
+            95.7,
+            96.03
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 441.3
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 227.0,
+          "latency_ms_runs": [
+            227.03,
+            226.31,
+            230.69
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 629.5
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 17.0,
+          "latency_ms_runs": [
+            16.98,
+            16.8,
+            17.95
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1.4
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 100.0,
+          "latency_ms_runs": [
+            111.41,
+            99.99,
+            100.05
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 245.9
+        },
+        "Add a marker channel": {
+          "latency_ms": 227.6,
+          "latency_ms_runs": [
+            250.45,
+            226.99,
+            227.61
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 314.8
+        },
+        "Show mask outlines": {
+          "latency_ms": 202.7,
+          "latency_ms_runs": [
+            202.68,
+            196.62,
+            204.28
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 474.9
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 438.9,
+          "latency_ms_runs": [
+            438.94,
+            445.02,
+            437.87
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 300.8
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 465.9,
+          "latency_ms_runs": [
+            461.91,
+            465.93,
+            465.97
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 259.7
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 191.5,
+          "latency_ms_runs": [
+            191.51,
+            196.5,
+            188.96
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 301.8
+        }
+      },
+      "after": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 33.2,
+          "latency_ms_runs": [
+            33.0,
+            34.16,
+            33.25
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 290.1
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 29.8,
+          "latency_ms_runs": [
+            30.39,
+            29.51,
+            29.75
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 215.8
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 40.2,
+          "latency_ms_runs": [
+            40.17,
+            40.04,
+            40.73
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 559.1
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 56.0,
+          "latency_ms_runs": [
+            56.17,
+            56.01,
+            54.71
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 309.0
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 34.7,
+          "latency_ms_runs": [
+            36.91,
+            34.31,
+            34.7
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 242.8
+        },
+        "Add a marker channel": {
+          "latency_ms": 78.1,
+          "latency_ms_runs": [
+            79.71,
+            77.52,
+            78.09
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 313.9
+        },
+        "Show mask outlines": {
+          "latency_ms": 78.6,
+          "latency_ms_runs": [
+            79.08,
+            78.6,
+            77.38
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 474.9
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 196.7,
+          "latency_ms_runs": [
+            196.74,
+            198.88,
+            195.17
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 300.8
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 188.8,
+          "latency_ms_runs": [
+            187.94,
+            190.13,
+            188.85
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 258.2
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 69.8,
+          "latency_ms_runs": [
+            69.0,
+            69.79,
+            69.77
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 301.8
+        }
+      }
+    },
+    {
+      "dataset": "4 FOVs, 1024\u00d71024 px, 10 channels, 3,000 cells/FOV",
+      "display": "600 CSS px \u00d7 2 = 1200 px",
+      "before": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 275.8,
+          "latency_ms_runs": [
+            273.24,
+            275.76,
+            276.8
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 1012.6
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 101.8,
+          "latency_ms_runs": [
+            101.31,
+            101.84,
+            101.9
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 174.9
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 308.8,
+          "latency_ms_runs": [
+            308.75,
+            309.09,
+            308.55
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 1738.8
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 29.5,
+          "latency_ms_runs": [
+            29.39,
+            30.07,
+            29.51
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 5.5
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 188.8,
+          "latency_ms_runs": [
+            187.99,
+            188.75,
+            188.83
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 711.7
+        },
+        "Add a marker channel": {
+          "latency_ms": 318.7,
+          "latency_ms_runs": [
+            323.12,
+            318.69,
+            312.56
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1117.6
+        },
+        "Show mask outlines": {
+          "latency_ms": 235.2,
+          "latency_ms_runs": [
+            235.88,
+            230.73,
+            235.19
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 978.6
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 508.8,
+          "latency_ms_runs": [
+            510.32,
+            508.82,
+            508.53
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 966.2
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 528.4,
+          "latency_ms_runs": [
+            528.41,
+            535.06,
+            526.89
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 800.0
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 262.1,
+          "latency_ms_runs": [
+            268.91,
+            262.09,
+            261.1
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 966.0
+        }
+      },
+      "after": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 35.5,
+          "latency_ms_runs": [
+            35.59,
+            35.48,
+            35.53
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 149.4
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 33.0,
+          "latency_ms_runs": [
+            33.05,
+            33.09,
+            32.98
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 123.1
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 45.1,
+          "latency_ms_runs": [
+            45.06,
+            45.34,
+            45.09
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 150.0
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 122.3,
+          "latency_ms_runs": [
+            122.02,
+            122.32,
+            123.62
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1006.3
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 101.9,
+          "latency_ms_runs": [
+            101.7,
+            101.9,
+            102.05
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 697.7
+        },
+        "Add a marker channel": {
+          "latency_ms": 168.6,
+          "latency_ms_runs": [
+            168.64,
+            166.84,
+            168.59
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1105.1
+        },
+        "Show mask outlines": {
+          "latency_ms": 118.7,
+          "latency_ms_runs": [
+            118.72,
+            118.74,
+            117.86
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 978.6
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 268.4,
+          "latency_ms_runs": [
+            268.41,
+            265.6,
+            269.08
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 966.2
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 252.3,
+          "latency_ms_runs": [
+            252.28,
+            248.31,
+            254.53
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 794.5
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 141.6,
+          "latency_ms_runs": [
+            142.87,
+            141.52,
+            141.64
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 966.1
+        }
+      }
+    },
+    {
+      "dataset": "50 FOVs, 1024\u00d71024 px, 10 channels, 5,000 cells/FOV",
+      "display": "600 CSS px \u00d7 1 = 600 px",
+      "before": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 194.6,
+          "latency_ms_runs": [
+            194.56,
+            193.72,
+            196.35
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 323.2
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 95.5,
+          "latency_ms_runs": [
+            95.01,
+            96.75,
+            95.52
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 441.8
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 231.8,
+          "latency_ms_runs": [
+            231.81,
+            229.56,
+            232.23
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 676.2
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 17.0,
+          "latency_ms_runs": [
+            16.97,
+            16.89,
+            16.96
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1.4
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 99.7,
+          "latency_ms_runs": [
+            99.72,
+            100.86,
+            99.71
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 252.7
+        },
+        "Add a marker channel": {
+          "latency_ms": 227.4,
+          "latency_ms_runs": [
+            227.45,
+            226.69,
+            230.81
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 326.2
+        },
+        "Show mask outlines": {
+          "latency_ms": 200.4,
+          "latency_ms_runs": [
+            200.45,
+            197.38,
+            200.72
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 594.9
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 441.7,
+          "latency_ms_runs": [
+            444.4,
+            438.35,
+            441.73
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 286.8
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 458.4,
+          "latency_ms_runs": [
+            462.25,
+            458.42,
+            456.46
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 288.8
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 193.8,
+          "latency_ms_runs": [
+            191.89,
+            193.85,
+            193.98
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 288.3
+        }
+      },
+      "after": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 35.2,
+          "latency_ms_runs": [
+            35.02,
+            36.02,
+            35.23
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 305.1
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 30.3,
+          "latency_ms_runs": [
+            30.01,
+            30.61,
+            30.34
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 215.4
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 42.1,
+          "latency_ms_runs": [
+            41.66,
+            42.07,
+            42.17
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 549.5
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 57.2,
+          "latency_ms_runs": [
+            56.76,
+            58.18,
+            57.17
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 324.0
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 35.5,
+          "latency_ms_runs": [
+            35.4,
+            36.02,
+            35.53
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 249.8
+        },
+        "Add a marker channel": {
+          "latency_ms": 80.2,
+          "latency_ms_runs": [
+            80.19,
+            81.98,
+            79.58
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 327.1
+        },
+        "Show mask outlines": {
+          "latency_ms": 82.5,
+          "latency_ms_runs": [
+            82.55,
+            83.86,
+            81.49
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 594.9
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 190.4,
+          "latency_ms_runs": [
+            189.84,
+            190.37,
+            192.98
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 286.8
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 188.5,
+          "latency_ms_runs": [
+            188.37,
+            188.48,
+            189.8
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 287.3
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 69.7,
+          "latency_ms_runs": [
+            69.7,
+            68.84,
+            70.87
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 288.3
+        }
+      }
+    },
+    {
+      "dataset": "50 FOVs, 1024\u00d71024 px, 10 channels, 5,000 cells/FOV",
+      "display": "600 CSS px \u00d7 2 = 1200 px",
+      "before": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 284.0,
+          "latency_ms_runs": [
+            284.57,
+            284.03,
+            283.72
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 1047.5
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 103.0,
+          "latency_ms_runs": [
+            103.72,
+            103.0,
+            101.54
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 170.3
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 319.8,
+          "latency_ms_runs": [
+            319.81,
+            319.11,
+            320.88
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 1860.6
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 29.9,
+          "latency_ms_runs": [
+            30.28,
+            29.9,
+            29.59
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 5.5
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 194.6,
+          "latency_ms_runs": [
+            195.45,
+            194.13,
+            194.55
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 731.8
+        },
+        "Add a marker channel": {
+          "latency_ms": 326.4,
+          "latency_ms_runs": [
+            328.93,
+            326.37,
+            323.45
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1127.6
+        },
+        "Show mask outlines": {
+          "latency_ms": 248.9,
+          "latency_ms_runs": [
+            249.66,
+            248.94,
+            247.24
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1200.9
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 507.0,
+          "latency_ms_runs": [
+            506.96,
+            506.94,
+            513.54
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 859.2
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 547.6,
+          "latency_ms_runs": [
+            544.05,
+            549.1,
+            547.56
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 882.1
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 262.1,
+          "latency_ms_runs": [
+            262.08,
+            263.61,
+            259.53
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 861.8
+        }
+      },
+      "after": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 36.0,
+          "latency_ms_runs": [
+            36.05,
+            36.01,
+            36.16
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 155.0
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 33.0,
+          "latency_ms_runs": [
+            32.88,
+            33.05,
+            32.99
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 121.2
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 47.6,
+          "latency_ms_runs": [
+            47.73,
+            47.24,
+            47.62
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 149.4
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 126.3,
+          "latency_ms_runs": [
+            127.77,
+            125.41,
+            126.27
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1041.9
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 104.6,
+          "latency_ms_runs": [
+            104.62,
+            103.38,
+            105.65
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 716.9
+        },
+        "Add a marker channel": {
+          "latency_ms": 172.5,
+          "latency_ms_runs": [
+            174.25,
+            169.26,
+            172.53
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1118.2
+        },
+        "Show mask outlines": {
+          "latency_ms": 125.3,
+          "latency_ms_runs": [
+            125.32,
+            124.32,
+            127.19
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1200.9
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 260.5,
+          "latency_ms_runs": [
+            260.97,
+            259.78,
+            260.5
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 859.2
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 254.9,
+          "latency_ms_runs": [
+            254.78,
+            254.94,
+            260.82
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 876.6
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 133.5,
+          "latency_ms_runs": [
+            132.26,
+            133.58,
+            133.52
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 861.8
+        }
+      }
+    },
+    {
+      "dataset": "500 FOVs, 512\u00d7512 px, 10 channels, 2,000 cells/FOV",
+      "display": "600 CSS px \u00d7 1 = 600 px",
+      "before": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 91.2,
+          "latency_ms_runs": [
+            91.21,
+            90.66,
+            91.54
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 256.8
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 47.6,
+          "latency_ms_runs": [
+            48.0,
+            47.65,
+            47.47
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 34.7
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 103.0,
+          "latency_ms_runs": [
+            102.38,
+            103.04,
+            103.1
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 485.6
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 9.9,
+          "latency_ms_runs": [
+            10.05,
+            9.78,
+            9.87
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 1.4
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 68.9,
+          "latency_ms_runs": [
+            69.07,
+            68.88,
+            68.51
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 178.0
+        },
+        "Add a marker channel": {
+          "latency_ms": 114.0,
+          "latency_ms_runs": [
+            115.93,
+            112.48,
+            113.99
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 297.0
+        },
+        "Show mask outlines": {
+          "latency_ms": 83.5,
+          "latency_ms_runs": [
+            85.55,
+            83.47,
+            83.5
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 329.5
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 201.7,
+          "latency_ms_runs": [
+            220.64,
+            201.65,
+            200.93
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 250.3
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 244.1,
+          "latency_ms_runs": [
+            248.74,
+            244.1,
+            244.1
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 246.9
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 95.2,
+          "latency_ms_runs": [
+            94.36,
+            96.06,
+            95.16
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 250.0
+        }
+      },
+      "after": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 31.2,
+          "latency_ms_runs": [
+            31.18,
+            31.14,
+            31.29
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 241.8
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 12.1,
+          "latency_ms_runs": [
+            12.16,
+            12.05,
+            12.12
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 32.0
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 37.6,
+          "latency_ms_runs": [
+            37.47,
+            37.64,
+            37.69
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 481.1
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 34.1,
+          "latency_ms_runs": [
+            34.49,
+            33.88,
+            34.07
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 260.9
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 29.3,
+          "latency_ms_runs": [
+            29.08,
+            29.34,
+            29.29
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 175.7
+        },
+        "Add a marker channel": {
+          "latency_ms": 57.6,
+          "latency_ms_runs": [
+            57.02,
+            57.64,
+            57.99
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 294.2
+        },
+        "Show mask outlines": {
+          "latency_ms": 39.0,
+          "latency_ms_runs": [
+            39.04,
+            39.77,
+            38.65
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 329.5
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 121.6,
+          "latency_ms_runs": [
+            121.67,
+            121.64,
+            121.01
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 250.3
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 119.6,
+          "latency_ms_runs": [
+            118.95,
+            119.61,
+            121.34
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 245.5
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 49.4,
+          "latency_ms_runs": [
+            48.95,
+            49.63,
+            49.35
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 250.0
+        }
+      }
+    },
+    {
+      "dataset": "500 FOVs, 512\u00d7512 px, 10 channels, 2,000 cells/FOV",
+      "display": "600 CSS px \u00d7 2 = 1200 px",
+      "before": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 173.8,
+          "latency_ms_runs": [
+            172.53,
+            173.97,
+            173.75
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 764.4
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 78.4,
+          "latency_ms_runs": [
+            78.19,
+            78.39,
+            78.76
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 57.2
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 188.2,
+          "latency_ms_runs": [
+            186.37,
+            188.66,
+            188.21
+          ],
+          "frames_until_correct": 2.0,
+          "kb_until_correct": 1415.2
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 25.1,
+          "latency_ms_runs": [
+            25.05,
+            25.1,
+            25.83
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 5.5
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 90.2,
+          "latency_ms_runs": [
+            90.13,
+            90.32,
+            90.24
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 132.2
+        },
+        "Add a marker channel": {
+          "latency_ms": 197.5,
+          "latency_ms_runs": [
+            199.71,
+            197.54,
+            197.15
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 888.1
+        },
+        "Show mask outlines": {
+          "latency_ms": 128.3,
+          "latency_ms_runs": [
+            127.74,
+            128.47,
+            128.27
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 979.6
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 265.9,
+          "latency_ms_runs": [
+            267.45,
+            263.86,
+            265.93
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 722.1
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 319.2,
+          "latency_ms_runs": [
+            319.72,
+            319.24,
+            319.08
+          ],
+          "frames_until_correct": 2,
+          "kb_until_correct": 714.4
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 158.3,
+          "latency_ms_runs": [
+            157.19,
+            159.33,
+            158.35
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 721.6
+        }
+      },
+      "after": {
+        "Pan, one step (whole FOV in view)": {
+          "latency_ms": 34.1,
+          "latency_ms_runs": [
+            34.03,
+            34.11,
+            34.88
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 129.8
+        },
+        "Pan, one step (zoomed in 4\u00d7)": {
+          "latency_ms": 28.5,
+          "latency_ms_runs": [
+            28.3,
+            28.51,
+            29.16
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 48.0
+        },
+        "Pan, one step (mask outlines shown)": {
+          "latency_ms": 41.7,
+          "latency_ms_runs": [
+            41.53,
+            41.67,
+            41.99
+          ],
+          "frames_until_correct": 1.0,
+          "kb_until_correct": 141.9
+        },
+        "Pan, sharp frame after letting go (whole FOV)": {
+          "latency_ms": 97.7,
+          "latency_ms_runs": [
+            96.93,
+            98.26,
+            97.74
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 805.2
+        },
+        "Zoom to a rectangle": {
+          "latency_ms": 40.6,
+          "latency_ms_runs": [
+            40.18,
+            40.61,
+            41.46
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 124.8
+        },
+        "Add a marker channel": {
+          "latency_ms": 142.2,
+          "latency_ms_runs": [
+            142.15,
+            141.75,
+            146.78
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 894.3
+        },
+        "Show mask outlines": {
+          "latency_ms": 84.1,
+          "latency_ms_runs": [
+            84.12,
+            83.68,
+            84.59
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 979.6
+        },
+        "Switch FOV (first visit)": {
+          "latency_ms": 186.9,
+          "latency_ms_runs": [
+            186.27,
+            186.95,
+            190.01
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 722.1
+        },
+        "Switch FOV while zoomed in (first visit)": {
+          "latency_ms": 184.4,
+          "latency_ms_runs": [
+            184.4,
+            183.88,
+            188.33
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 708.9
+        },
+        "Switch FOV (visited before)": {
+          "latency_ms": 113.5,
+          "latency_ms_runs": [
+            113.09,
+            113.48,
+            117.36
+          ],
+          "frames_until_correct": 1,
+          "kb_until_correct": 721.6
+        }
+      }
+    }
+  ]
+}
