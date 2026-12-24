@@ -384,19 +384,40 @@ _BROWSER_PANEL = r"""
       },
     });
     // Inputs, timed when the browser received them.
-    const onCanvas = (el) => el && el.closest && el.closest(".jupyter-matplotlib-figure");
-    const onWidget = (el) => el && el.closest && el.closest(".jupyter-widgets, .widget-box, .lm-Widget, .p-Widget");
+    // Match on the whole event path, not only e.target: where widgets render
+    // inside a shadow root, a listener on the document sees the event retargeted
+    // to the shadow host, and e.target alone is not the figure.
+    const inPath = (e, selector) =>
+      (e.composedPath ? e.composedPath() : [e.target]).some((n) => n && n.matches && n.matches(selector));
+    const CANVAS = ".jupyter-matplotlib-figure, .jupyter-matplotlib-canvas-div, .jupyter-matplotlib-canvas-container";
+    const WIDGET = ".jupyter-widgets, .widget-box, .lm-Widget, .p-Widget";
+    const onCanvas = (e) => inPath(e, CANVAS);
+    const onWidget = (e) => inPath(e, WIDGET) && !onCanvas(e);
     let pressed = false;
     const add = (e, kind) => { T.events.push({ t: e.timeStamp / 1000, type: "input", kind }); T.schedule(); };
-    document.addEventListener("pointerdown", (e) => { if (onCanvas(e.target)) { pressed = true; add(e, "press"); } }, true);
-    document.addEventListener("pointermove", (e) => { if (pressed && e.buttons) add(e, "drag"); }, true);
-    document.addEventListener("pointerup", (e) => {
+    // ipympl listens to mouse events; pointer events come first where they
+    // exist. Both are watched, and the pressed flag keeps a press from counting twice.
+    // A mouse event right after the pointer event of the same action is the
+    // browser's compatibility copy of it and is skipped.
+    const lastPointer = { down: -1e9, move: -1e9, up: -1e9 };
+    const copy = (e, phase) => {
+      if (e.type.startsWith("pointer")) { lastPointer[phase] = e.timeStamp; return false; }
+      return e.timeStamp - lastPointer[phase] < 100;
+    };
+    const down = (e) => { if (copy(e, "down")) return; if (!pressed && onCanvas(e)) { pressed = true; add(e, "press"); } };
+    const move = (e) => { if (copy(e, "move")) return; if (pressed && e.buttons) add(e, "drag"); };
+    const up = (e) => {
+      const wasCopy = copy(e, "up");
+      if (wasCopy) return;
       if (pressed) { pressed = false; add(e, "release"); }
-      else if (onWidget(e.target) && !onCanvas(e.target)) add(e, "widget");
-    }, true);
-    document.addEventListener("wheel", (e) => { if (onCanvas(e.target)) add(e, "scroll"); }, { capture: true, passive: true });
-    document.addEventListener("change", (e) => { if (onWidget(e.target) && !onCanvas(e.target)) add(e, "widget"); }, true);
-    document.addEventListener("keydown", (e) => { if (e.key === "Enter" && onWidget(e.target) && !onCanvas(e.target)) add(e, "widget"); }, true);
+      else if (e.type === "pointerup" && onWidget(e)) add(e, "widget");
+    };
+    for (const [type, f] of [["pointerdown", down], ["mousedown", down], ["pointermove", move], ["mousemove", move], ["pointerup", up], ["mouseup", up]]) {
+      document.addEventListener(type, f, true);
+    }
+    document.addEventListener("wheel", (e) => { if (onCanvas(e)) add(e, "scroll"); }, { capture: true, passive: true });
+    document.addEventListener("change", (e) => { if (onWidget(e)) add(e, "widget"); }, true);
+    document.addEventListener("keydown", (e) => { if (e.key === "Enter" && onWidget(e)) add(e, "widget"); }, true);
 
     // Same grouping rules as ueler.viewer.latency_timer.summarise_interactions.
     const median = (xs) => {
@@ -485,7 +506,8 @@ _BROWSER_PANEL = r"""
           if (!panel.isConnected) continue;
           const rows = text.split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| Measure") && !l.startsWith("| ---"));
           panel.querySelector(".table").innerHTML = "<table>" + rows.map((r) => "<tr>" + r.split("|").slice(1, -1).map((c) => "<td style='padding:0 8px'>" + c.trim() + "</td>").join("") + "</tr>").join("") + "</table>";
-          panel.querySelector(".status").textContent = "(" + T.events.filter((e) => e.type === "input").length + " inputs, " + T.events.filter((e) => e.type === "frame").length + " frames recorded)";
+          const inputs = T.events.filter((e) => e.type === "input");
+          panel.querySelector(".status").textContent = "(" + inputs.length + " inputs, of which " + inputs.filter((e) => e.kind === "press").length + " presses on the image; " + T.events.filter((e) => e.type === "frame").length + " frames recorded)";
           panel.querySelector(".copy").value = text;
         }
       }, 300);

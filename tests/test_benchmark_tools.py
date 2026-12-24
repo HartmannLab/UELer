@@ -220,6 +220,13 @@ class RemoteKitTests(unittest.TestCase):
         self.assertEqual(summary["test setup"]["3c80506"]["measures"]["Widget change: input → full frame on screen"], (1281.0, "ms"))
         self.assertIn("| Widget change: input → full frame on screen | 1281 ms | 640.5 ms | -50 % |", md)
 
+    def test_report_with_two_frame_formats_compares_each_to_the_older_version(self):
+        report = _load("remote_report")
+        measures = lambda ms: {"measures": {"Widget change: input → full frame on screen": (ms, "ms")}, "n": 1, "link": {"rtt_ms": None, "mbit_s": None}}
+        md = report.to_markdown({"s": {"working tree, jpeg": measures(250.0), "3c80506, png": measures(1000.0), "working tree, png": measures(500.0)}})
+        self.assertIn("| Measure | 3c80506, png (1 sessions) | working tree, jpeg (1 sessions) | working tree, png (1 sessions) | Change, working tree, jpeg | Change, working tree, png |", md)
+        self.assertIn("| 1000 ms | 250 ms | 500 ms | -75 % | -50 % |", md)
+
 
 if __name__ == "__main__":
     unittest.main()

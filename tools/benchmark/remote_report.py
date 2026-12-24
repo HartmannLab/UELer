@@ -65,10 +65,13 @@ def summarise(sessions):
 def to_markdown(summary):
     lines = ["# UELer from a browser, on a remote server — before/after", "", "Browser side: from the input until the frame is decoded on screen, as `LatencyTimer`'s browser panel measures it. Median over sessions.", ""]
     for setup, by_version in summary.items():
-        versions = sorted(by_version, key=lambda v: (v == "working tree", v))  # the older version first
+        # The older version first; each later column gets a change against it.
+        versions = sorted(by_version, key=lambda v: (str(v).startswith("working tree"), v))
+        later = versions[1:]
+        change_heads = ["Change" if len(later) == 1 else f"Change, {v}" for v in later]
         lines += [f"## {setup}", ""]
-        lines.append("| Measure | " + " | ".join(f"{v} ({by_version[v]['n']} sessions)" for v in versions) + (" | Change |" if len(versions) == 2 else " |"))
-        lines.append("| --- | " + " | ".join("---" for _ in versions) + (" | --- |" if len(versions) == 2 else " |"))
+        lines.append("| Measure | " + " | ".join(f"{v} ({by_version[v]['n']} sessions)" for v in versions) + "".join(f" | {h}" for h in change_heads) + " |")
+        lines.append("| --- | " + " | ".join("---" for _ in versions) + " | ---" * len(later) + " |")
         labels = []
         for v in versions:
             labels += [k for k in by_version[v]["measures"] if k not in labels]
@@ -78,16 +81,16 @@ def to_markdown(summary):
                 value, unit = by_version[v]["measures"].get(label, (None, ""))
                 values.append(value)
                 cells.append("–" if value is None else f"{value:g} {unit}")
-            change = ""
-            if len(versions) == 2:
-                b, a = values
-                change = f" | {(a - b) / b * 100:+.0f} %" if b and a is not None else " | —"
+            b = values[0]
+            change = "".join(
+                f" | {(a - b) / b * 100:+.0f} %" if b and a is not None else " | —" for a in values[1:]
+            )
             lines.append(f"| {label} | " + " | ".join(cells) + change + " |")
         link_cells = []
         for v in versions:
             link = by_version[v]["link"]
             link_cells.append(f"{link['rtt_ms']} ms, {link['mbit_s']} Mbit/s" if link["rtt_ms"] is not None else "not measured")
-        lines.append("| Link: round trip, throughput (kernel → browser) | " + " | ".join(link_cells) + (" | — |" if len(versions) == 2 else " |"))
+        lines.append("| Link: round trip, throughput (kernel → browser) | " + " | ".join(link_cells) + " | —" * len(later) + " |")
         lines.append("")
     return "\n".join(lines)
 

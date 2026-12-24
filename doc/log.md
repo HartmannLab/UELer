@@ -1,4 +1,9 @@
 ### v0.6.3-alpha3
+**Latency timer: drags on the image are recorded in VS Code too; remote sessions set the frame format**
+
+- The browser panel matched a press on the image by the event's target and listened to pointer events only. In a VS Code session the kernel recorded 7 drags and the panel none, while widget clicks were recorded. It now matches on the whole event path (`composedPath`, so a figure inside a shadow root is found), also listens to the mouse events ipympl itself uses (the browser's mouse copy of a pointer event is skipped, so nothing counts twice), and its status line shows how many presses on the image it has seen (`ueler/viewer/latency_timer.py`).
+- `tools/benchmark/remote_session.ipynb` has a `FRAME_FORMAT` setting (default `jpeg`), applied through Advanced Settings → Frame format in the working tree; 3c80506 always sends PNG. The format is added to the session's label (`3c80506, png`, `working tree, jpeg`), and `remote_report.py` compares every later column with the older version, so PNG and JPEG sessions of the working tree can sit in one report. Test: `tests/test_benchmark_tools.py`.
+
 **Latency timer: a new timer's browser panel starts from no events; remote sessions use fixed channels**
 
 - `LatencyTimer`'s browser panel kept its recorded inputs and frames in the page (`window.__uelerLatency`), which outlives the kernel: after a kernel restart, or with VS Code keeping the notebook's page, the next session's browser report also counted the previous session. Each timer now carries a random id, and a panel with a new id clears the events first (`ueler/viewer/latency_timer.py`). Test: `tests/test_latency_timer.py`.
