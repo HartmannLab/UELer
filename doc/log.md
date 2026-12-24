@@ -1,4 +1,8 @@
 ### v0.6.3-alpha3
+**Latency timer: a frame shown by two views counts once; the frame-size filter follows the real canvas**
+
+- In a VS Code session the browser panel reported a frame interval of 0 ms while dragging, where the kernel measured about 520 ms: VS Code can keep an old view of the figure alive after re-rendering an output, so each frame reached the page twice, milliseconds apart. Two image blobs of the same size within 40 ms now count as one frame. The panel also read the canvas size once, when the timer started (600 px, before VS Code fitted the canvas to 1135 px), and used it to tell the viewer's frames from smaller figures; the largest frame seen now raises that threshold, and the copied text names it (`ueler/viewer/latency_timer.py`).
+
 **Latency timer: drags on the image are recorded in VS Code too; remote sessions set the frame format**
 
 - The browser panel matched a press on the image by the event's target and listened to pointer events only. In a VS Code session the kernel recorded 7 drags and the panel none, while widget clicks were recorded. It now matches on the whole event path (`composedPath`, so a figure inside a shadow root is found), also listens to the mouse events ipympl itself uses (the browser's mouse copy of a pointer event is skipped, so nothing counts twice), and its status line shows how many presses on the image it has seen (`ueler/viewer/latency_timer.py`).

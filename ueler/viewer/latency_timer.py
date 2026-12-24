@@ -346,6 +346,9 @@ _BROWSER_PANEL = r"""
     T.events = [];
     T.pending = new Map();
     T.panels = [];
+    T.lastBlob = null;
+    T.maxFramePx = 0;
+    T.maxFrame = null;
   }
   T.config = config;
   T.panels.push(root);
@@ -359,7 +362,14 @@ _BROWSER_PANEL = r"""
     URLs.createObjectURL = function (obj) {
       const url = create(obj);
       try {
-        if (obj instanceof Blob && obj.type === "image/png") T.pending.set(url, { arrive: now(), kb: obj.size / 1024 });
+        if (obj instanceof Blob && /^image\//.test(obj.type)) {
+          // One frame shown by two views of the figure (VS Code can keep an
+          // old view alive after re-rendering an output) arrives as two blobs
+          // of the same size within milliseconds: count it once.
+          const t = now(), last = T.lastBlob;
+          T.lastBlob = { size: obj.size, t };
+          if (!(last && last.size === obj.size && t - last.t < 40)) T.pending.set(url, { arrive: t, kb: obj.size / 1024 });
+        }
       } catch (e) {}
       return url;
     };
@@ -374,7 +384,11 @@ _BROWSER_PANEL = r"""
           this.addEventListener("load", () => {
             const [w, h] = T.config.mainCanvasDevicePx || [0, 0];
             // Only frames of the main viewer canvas (other figures are smaller).
-            if (w && h && this.naturalWidth * this.naturalHeight < 0.5 * w * h) return;
+            // The canvas can grow after the timer starts (VS Code fits it to
+            // the output), so the largest frame seen also sets the threshold.
+            const px = this.naturalWidth * this.naturalHeight;
+            if (px > (T.maxFramePx || 0)) { T.maxFramePx = px; T.maxFrame = [this.naturalWidth, this.naturalHeight]; }
+            if (px < 0.5 * Math.max(w * h, T.maxFramePx)) return;
             const t = now();
             T.events.push({ t: t / 1000, type: "frame", kb: Math.round(p.kb * 10) / 10, decode_ms: Math.round((t - p.arrive) * 10) / 10 });
             T.schedule();
@@ -493,7 +507,7 @@ _BROWSER_PANEL = r"""
         const v = median(its.filter((i) => kind === null || i.kind === kind).map((i) => i[key]));
         if (v !== null) lines.push("| " + label + " | " + v + " " + unit + " |");
       }
-      lines.push("", "devicePixelRatio: " + window.devicePixelRatio + ", main canvas device px: " + JSON.stringify(T.config.mainCanvasDevicePx) + ", browser: " + navigator.userAgent);
+      lines.push("", "devicePixelRatio: " + window.devicePixelRatio + ", main canvas device px: " + JSON.stringify(T.config.mainCanvasDevicePx) + " at the start, largest frame: " + (T.maxFrame ? JSON.stringify(T.maxFrame) : "none") + ", browser: " + navigator.userAgent);
       return lines.join("\n");
     };
     let timer = null;
