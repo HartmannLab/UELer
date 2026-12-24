@@ -1,6 +1,6 @@
 # Benchmark extensions: cell-table operations, scale, remote data
 
-**Status:** steps 1–5 built 2026-12-22; step 7 (the local runs) done 2026-12-23, with a fix for the cost they found in turning a selection into table rows. Remaining: remote sessions on the server, done by hand (the first real test of the link probe).
+**Status:** steps 1–5 built 2026-12-22; step 7 done: the local runs 2026-12-23 (with the selection-lookup fix they led to) and the remote browser sessions 2026-12-24. Open: the headless `compare.py` run on the server, to split the ~1 s a widget change takes there.
 
 ## Problem
 
@@ -214,3 +214,46 @@ python tools/run_test_suite.py --max-skips 0
 ```
 - ✅ 1915 tests OK on Python 3.10 (34 needing 3.12, not counted) and 3.12
 - ✅ Profile of the lasso on L: the selection report 70 ms → 2 ms
+
+---
+
+## **Update Summary: step 7 — remote sessions from a browser (commit pending)**
+
+UELer and the M dataset on a shared cluster node, the browser in VS Code on Windows over the office network, three sessions per version, alternating (`dev_note/benchmarks/remote_vs_3c80506.md`). The working tree sent JPEG frames, 3c80506 PNG.
+
+---
+
+### **Actions Taken**
+- **Results.**
+  Dragging is 2–3× faster end to end: a frame every 300 ms instead of 788 ms, 270 ms instead of 613 ms from input to frame on screen, and the sharp frame after letting go 355 ms instead of 1 401 ms. Frames are 75–79 % smaller (sharp frame 152 KB instead of 733 KB). A widget change (adding a channel, a mask layer, a FOV switch) takes 983 ms instead of 1 165 ms (−16 %), although its frame is 77 % smaller (191 KB instead of 835 KB). The link was the same for both versions: about 63 ms round trip, 13.4 Mbit/s.
+
+  | Measure | 3c80506, PNG | Working tree, JPEG | Change |
+  | --- | --- | --- | --- |
+  | Drag: frame interval | 788 ms | 300 ms | −62 % |
+  | Drag: input → frame on screen | 613 ms | 270 ms | −56 % |
+  | Drag: release → sharp frame on screen | 1 401 ms | 355 ms | −75 % |
+  | Drag: sharp frame size | 733 KB | 152 KB | −79 % |
+  | Widget change: input → frame on screen | 1 165 ms | 983 ms | −16 % |
+  | Widget change: frame size | 835 KB | 191 KB | −77 % |
+
+- **Reading the widget-change row.**
+  At 13.4 Mbit/s, 835 KB take about 0.50 s to transfer and 191 KB about 0.11 s, so the smaller frame should save about 0.39 s; the measured saving is 0.18 s. Most of the second is spent before the frame leaves the server: reading the channel from the node's network storage, rendering, encoding (JPEG encoding on that node costs more than PNG's diff frames), and the browser decodes a JPEG frame in 62 ms against 47 ms for PNG. The headless `compare.py` run on the server, with `--frame-format jpeg`, is what splits this up; it is still to do. Kernel-side timer reports from single sessions put render at 50–150 ms and encoding at about 300 ms per frame on that node, with large swings between sessions on the shared machine.
+- **The protocol, as it had to be fixed during the sessions** (each fix in `doc/log.md`):
+  - The browser panel kept its events in the page, which outlives the kernel; a new timer now clears them.
+  - It missed every press on the image in VS Code (pointer events only, matched on `e.target`); it now matches on the event path and listens to mouse events too.
+  - A frame reaching two views of the figure (VS Code keeping an old view after re-rendering an output) counted twice, which gave a 0 ms drag frame interval; same-size blobs within 40 ms now count once. The canvas size read at the start (600 px, before VS Code fitted it) set the threshold for telling the viewer's frames from other figures; the largest frame seen now raises it.
+  - Sessions had different channel counts; the notebook now sets the same three channels and names the three to add.
+  - The working tree sent PNG by default, so the first sessions compared PNG with PNG; the notebook now sets `FRAME_FORMAT` (JPEG by default) and labels the session with it.
+  - The kernel did not always start next to the notebook; the notebook searches upwards and takes a `KIT_DIR` setting.
+  - What a user has to keep fixed, learned from the discarded sessions: the VS Code window size (it sets the canvas size: 952 px here, 1 135 px in an earlier window), each pan and zoom as one continuous drag, and *Clear All Outputs* plus a kernel restart before each session.
+- **Not compared:** the scroll row (stray wheel events, only in 3c80506 sessions), and PNG against PNG — the first two sessions did that by accident and were discarded together with the others recorded before the fixes.
+
+---
+
+### **Files Changed**
+- `dev_note/benchmarks/remote_vs_3c80506.md` — the report, with the setup.
+
+---
+
+### **Tests**
+- ✅ Six sessions saved and summarised with `remote_report.py`: 3 per version, the same canvas size (952 px) and link in all.

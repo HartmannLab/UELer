@@ -1,4 +1,8 @@
 ### v0.6.3-alpha3
+**Benchmark results: UELer on a remote server, from a browser, against 3c80506**
+
+- Three sessions per version on a shared cluster node, the browser in VS Code over the office network (about 63 ms round trip, 13.4 Mbit/s for both), dataset M, the working tree sending JPEG frames: dragging is 2–3× faster end to end (a frame every 300 ms instead of 788 ms; the sharp frame after letting go 355 ms instead of 1.4 s) with frames 75–79 % smaller; a widget change takes 983 ms instead of 1 165 ms, most of it spent on the server before the frame is sent. Results in `dev_note/benchmarks/remote_vs_3c80506.md`; record in `dev_note/issue_tracking/benchmark_extensions.md`.
+
 **Latency timer: a frame shown by two views counts once; the frame-size filter follows the real canvas**
 
 - In a VS Code session the browser panel reported a frame interval of 0 ms while dragging, where the kernel measured about 520 ms: VS Code can keep an old view of the figure alive after re-rendering an output, so each frame reached the page twice, milliseconds apart. Two image blobs of the same size within 40 ms now count as one frame. The panel also read the canvas size once, when the timer started (600 px, before VS Code fitted the canvas to 1135 px), and used it to tell the viewer's frames from smaller figures; the largest frame seen now raises that threshold, and the copied text names it (`ueler/viewer/latency_timer.py`).
