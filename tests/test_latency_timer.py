@@ -82,5 +82,32 @@ class SummaryTests(unittest.TestCase):
         self.assertNotIn("Drag:", text)
 
 
+class BrowserPanelTests(unittest.TestCase):
+    """The browser page outlives the kernel, so each timer's panel must start from no events."""
+
+    def _panel_config(self, timer):
+        import json
+        import re
+        from types import SimpleNamespace
+        from unittest import mock
+
+        timer.canvas = SimpleNamespace(get_width_height=lambda physical=True: (600, 600))
+        timer.merge_s = 0.25
+        shown = []
+        with mock.patch("IPython.display.display", side_effect=lambda obj: shown.append(obj.data)):
+            timer.show_browser_panel()
+        html = shown[-1]
+        return html, json.loads(re.search(r"const config = (\{.*?\});", html).group(1))
+
+    def test_each_timer_has_its_own_id_and_the_page_resets_for_a_new_one(self):
+        from ueler.viewer.latency_timer import LatencyTimer
+
+        html, first = self._panel_config(LatencyTimer.__new__(LatencyTimer))
+        _, second = self._panel_config(LatencyTimer.__new__(LatencyTimer))
+        self.assertNotEqual(first["timerId"], second["timerId"])
+        self.assertIn("if (T.timerId !== config.timerId)", html)
+        self.assertIn("T.events = [];", html)
+
+
 if __name__ == "__main__":
     unittest.main()

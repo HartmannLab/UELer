@@ -1,4 +1,9 @@
 ### v0.6.3-alpha3
+**Latency timer: a new timer's browser panel starts from no events; remote sessions use fixed channels**
+
+- `LatencyTimer`'s browser panel kept its recorded inputs and frames in the page (`window.__uelerLatency`), which outlives the kernel: after a kernel restart, or with VS Code keeping the notebook's page, the next session's browser report also counted the previous session. Each timer now carries a random id, and a panel with a new id clears the events first (`ueler/viewer/latency_timer.py`). Test: `tests/test_latency_timer.py`.
+- `tools/benchmark/remote_session.ipynb` sets the first three channels after the viewer opens and prints the three to add in the *add a channel* step, since a frame's cost depends on how many channels are shown; it also finds `remote_kit.py` from the notebook's folder, the repository root or any folder above.
+
 **Selecting cells no longer scans the whole cell table**
 
 - After every click and lasso the viewer turns the selected masks into cell-table rows, for the plots and the selection bar. That compared the whole FOV column each time (`viewer_selection_indices`, `cells_in_shown_fov`), so it cost about 70 ms at 1 M rows and 0.3 s at 4 M, however few cells were selected. Each FOV's rows are now indexed once when a table is attached (`set_cell_table`, about 20 ms per million rows) and looked up per FOV through `_chart_common.fov_row_positions`; on 1 M rows the step takes 2 ms. The index is rebuilt when the table is replaced, rows are added or removed, the FOV column is reassigned or the FOV key changes; a FOV value edited in place so that a row moves into another FOV is the one change it does not see until then.

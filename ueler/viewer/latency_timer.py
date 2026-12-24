@@ -37,6 +37,7 @@ import json
 import platform
 import statistics
 import time
+import uuid
 from typing import Dict, List, Optional
 
 __all__ = ["LatencyTimer", "summarise_interactions"]
@@ -316,8 +317,13 @@ class LatencyTimer:
             w, h = self.canvas.get_width_height(physical=True)
         except Exception:
             w = h = 0
-        config = {"mainCanvasDevicePx": [int(w), int(h)], "mergeMs": int(self.merge_s * 1000), "maxSettleMs": int(MAX_SETTLE_S * 1000)}
         panel_id = f"ueler-latency-{int(time.time() * 1000)}"
+        config = {
+            "mainCanvasDevicePx": [int(w), int(h)],
+            "mergeMs": int(self.merge_s * 1000),
+            "maxSettleMs": int(MAX_SETTLE_S * 1000),
+            "timerId": uuid.uuid4().hex,
+        }
         display(HTML(_BROWSER_PANEL.replace("__PANEL_ID__", panel_id).replace("__CONFIG__", json.dumps(config))))
 
 
@@ -332,6 +338,15 @@ _BROWSER_PANEL = r"""
   const config = __CONFIG__;
   const root = document.getElementById("__PANEL_ID__");
   const T = window.__uelerLatency || (window.__uelerLatency = { events: [], pending: new Map(), panels: [] });
+  // The page outlives the kernel (a restart, or VS Code keeping the notebook's
+  // page): a new timer starts from no events, so one session's inputs and
+  // frames never count towards the next one's report.
+  if (T.timerId !== config.timerId) {
+    T.timerId = config.timerId;
+    T.events = [];
+    T.pending = new Map();
+    T.panels = [];
+  }
   T.config = config;
   T.panels.push(root);
 
