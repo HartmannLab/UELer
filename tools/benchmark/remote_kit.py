@@ -46,7 +46,7 @@ REPO = HERE.parents[1]
 INTERACTIONS = [
     ("pan", "Pan tool: drag the image sideways in 10 short steps, then let go. Do this 3 times."),
     ("zoom", "Zoom tool: drag a rectangle over about 40 % of the image, then Home. Do this 3 times."),
-    ("add_channel", "Add one marker channel in the channel picker. Do this 3 times, a different marker each time."),
+    ("add_channel", "Add the three channels the notebook printed, one at a time, in that order (6 shown afterwards)."),
     ("mask_outlines", "Tick the first mask layer's checkbox, then untick it. Do this 3 times."),
     ("fov_switch_cold", "Switch to a FOV not opened before in this session. Do this 3 times."),
     ("fov_switch_warm", "Switch back to a FOV opened before. Do this 3 times."),

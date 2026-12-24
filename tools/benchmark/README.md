@@ -154,7 +154,7 @@ The scripts above time the kernel. When UELer and its data run on a server (a cl
 - `use_version("3c80506")` or `use_version("working tree")` before `import ueler`: the older commit is taken out of git as `compare.py` does. Restart the kernel to switch versions.
 - `attach_timer(viewer)`: `LatencyTimer` loaded from this repository's `ueler/viewer/latency_timer.py` by file path, so the same timer measures every version (3c80506 predates it; it hooks only the figure canvas and `update_display`, which both versions have).
 - `LinkProbe()`: round-trip time and kernel → browser throughput over widget messages, the channel the frames take, so it works in JupyterLab, the classic Notebook and VS Code.
-- The interactions are listed in the notebook (`remote_kit.INTERACTIONS`): pan, rectangle zoom, adding a channel, mask outlines, a cold and a warm FOV switch, three times each, a few seconds apart.
+- Every session starts with the same three channels, set by the notebook, and adds the same three: a frame's cost depends on how many channels are shown. The interactions are listed in the notebook (`remote_kit.INTERACTIONS`): pan, rectangle zoom, adding a channel, mask outlines, a cold and a warm FOV switch, three times each, a few seconds apart.
 - `save(...)` writes the session to JSON, with the text pasted from the timer panel's copy box.
 
 Run sessions alternately (old, new, old, new), at least three per version, on the same dataset, browser and network. Then:
