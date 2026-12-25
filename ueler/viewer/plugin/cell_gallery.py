@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import html
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import SimpleNamespace
 
 import numpy as np
@@ -691,6 +691,8 @@ class _RenderContext:
     fov_key: str
     x_key: str
     y_key: str
+    # Arrays decoded for one FOV during this render (see ``_fov_scratch``).
+    fov_arrays: Dict[str, object] = field(default_factory=dict)
 
 
 @dataclass
@@ -701,6 +703,52 @@ class _UiValues:
     highlight_colour: str
     outline_thickness: int
     use_uniform_color: bool
+
+
+def _fov_scratch(context: "_RenderContext", fov) -> Dict:
+    """Arrays decoded for *fov* during this render, shared by its tiles.
+
+    In folder mode a mask or channel is a lazy array over a compressed TIFF,
+    and reading any crop of it decodes the whole file; without sharing, every
+    tile decoded its FOV's mask and channels again (120 tiles of an 8192² FOV:
+    about 40 s). Only one FOV is held at a time, so a gallery drawing from many
+    FOVs keeps at most one FOV's arrays in memory.
+    """
+    arrays = context.fov_arrays
+    if arrays.get("fov") != fov:
+        arrays.clear()
+        arrays["fov"] = fov
+        arrays["data"] = {}
+    return arrays["data"]
+
+
+def _gallery_channel_reader(context: "_RenderContext", fov):
+    """Engine ``channel_reader`` for the tiles of *fov*.
+
+    Reads through the viewer's decoded channel cache when it can serve the
+    region (as the main view does); a channel too large for that cache is
+    decoded once per render and FOV (``_fov_scratch``) and cropped from memory.
+    Arrays already in memory return ``None``: the engine slices them directly.
+    """
+    cache = getattr(context.viewer, "channel_level_cache", None)
+    scratch = _fov_scratch(context, fov)
+
+    def reader(channel, source, region_xy, factor):
+        if not hasattr(source, "compute"):
+            return None
+        if cache is not None:
+            region = cache.read_region(fov, channel, source, region_xy, factor)
+            if region is not None:
+                return region
+        key = ("channel", channel)
+        entry = scratch.get(key)
+        if entry is None or entry[0] is not source:
+            entry = (source, np.asarray(source.compute()))
+            scratch[key] = entry
+        xmin, xmax, ymin, ymax = (int(v) for v in region_xy)
+        return entry[1][ymin:ymax:factor, xmin:xmax:factor]
+
+    return reader
 
 
 def _resolve_mask_array(viewer, fov_name: str, mask_name: Optional[str]) -> Optional[np.ndarray]:
@@ -901,7 +949,13 @@ def _render_tile_for_index(df, index: int, context: _RenderContext):
         
         # Get the full mask array to check for all cells in the crop region
         # This is needed for both uniform and painted color modes
-        mask_array = _resolve_mask_array(viewer, fov, context.mask_name) if context.mask_name else None
+        mask_array = None
+        if context.mask_name:
+            scratch = _fov_scratch(context, fov)
+            key = ("mask", str(context.mask_name))
+            if key not in scratch:
+                scratch[key] = _resolve_mask_array(viewer, fov, context.mask_name)
+            mask_array = scratch[key]
         
         if context.use_uniform_color:
             # UNIFORM COLOR MODE: All cells use the same color from mask control panel
@@ -1092,6 +1146,7 @@ def _render_tile_for_index(df, index: int, context: _RenderContext):
             skip_image_layer=bool(getattr(context.overlay_snapshot, "skip_image_layer", False)),
             pad_to_size=True,
             pad_color=GALLERY_PAD_COLOR,
+            channel_reader=_gallery_channel_reader(context, fov),
         )
         return np.clip(tile, 0.0, 1.0)
     

@@ -100,6 +100,17 @@ The browser panel times each input until its frame is decoded on screen; `timer.
 
 `--frame-format png|jpeg|webp` (both `run.py` and `compare.py`) sets the viewer's frame format (Advanced Settings → Frame format). A version without the setting ignores it, so `compare.py` against an older commit compares PNG before with the chosen format after.
 
+### Channels shown
+
+`--shown N` (`run.py`) shows only the first N channels of the dataset; `compare.py --shown 3 0` runs one block per value (0 = all) and adds a table across datasets: adding a channel, a pan step, a first FOV visit, opening the viewer and peak memory, before → after. Every render block also lists the time to open the viewer, its first frame and the process's peak memory. With datasets that differ only in their channel count, this separates the channels a dataset holds from the channels on screen:
+
+```bash
+for c in 5 20 40 80; do python tools/benchmark/synth.py /tmp/ueler_bench/ch$c --fovs 4 --size 1024 --channels $c --cells 3000; done
+python tools/benchmark/compare.py --data /tmp/ueler_bench/ch5 /tmp/ueler_bench/ch20 /tmp/ueler_bench/ch40 /tmp/ueler_bench/ch80 --dpr 1 --shown 3 0 --runs 3 --out /tmp/ueler_bench/compare_channels
+```
+
+In a run with all channels shown, the k-th add in `scenarios.add_channel` of the raw JSON is the latency with k channels on screen.
+
 ### Map mode
 
 `map_run.py` lays the FOVs of a `synth.py` dataset out on a square grid, writes a map descriptor for them and times map activation, zooming in 4x and back out to the whole map, zooming in 2x and out, and a contrast change at the whole-map view. Each line lists latency, KB sent, the top stages, the channel cache's size and hit/miss counts and the number of cached tiles. Use a dataset larger than the channel cache's budget (512 MiB) to see what a real slide does, for example:
@@ -121,7 +132,7 @@ python tools/benchmark/map_run.py --data /tmp/ueler_bench/map25
 | gallery_20 / gallery_100 | Sends up to 500 cells of the FOV on screen to the Cell Gallery, shown as 20 and as 100 tiles |
 | write_back | Writes the table, with what the plugins added, as h5ad (`get_cell_table_adata().write_h5ad`) |
 
-Each scenario reports wall time, renders, frames and the process memory before and after it; the run reports its peak memory.
+Each scenario reports wall time, renders, frames and the process memory before and after it; the run reports its peak memory. It also reports what the scenario sends to the browser (`to_browser_kb`): the main canvas's frames plus every other widget message, counted where ipywidgets sends them (`Widget._send`), so the Gallery's tiles, the plots and the selection bar count the same in every version (`widget_kb_by_type` names the largest senders). `compare.py --suite cells --link MBIT_S RTT_MS` adds the transfer time over a link of that throughput and round trip, for example the one `remote_kit.LinkProbe` measured; that is what a remote user waits for on top of the kernel time. Write-back sends only a status line.
 
 `synth.py --preset S|M|L` writes the datasets the plan uses (12 000, 250 000 and 1 000 000 cells), each with the table as CSV, Parquet and h5ad holding the same cells:
 

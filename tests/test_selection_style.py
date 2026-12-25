@@ -147,6 +147,19 @@ class ImageHighlightTests(unittest.TestCase):
         shown = self._display(_square(16, 4, 12, 256), [MaskSelection("FOV_A", "cells", 256)])
         np.testing.assert_allclose(shown[4, 8], AMBER, atol=1e-6)
 
+    def test_only_the_selected_cells_of_many_are_drawn(self):
+        # 16 cells of 3 x 3 px, 5 px apart (wider than the outline); three
+        # selected. All selected cells are matched in one pass over the pixels.
+        labels = np.zeros((32, 32), dtype=np.int64)
+        for cell in range(16):
+            y, x = 8 * (cell // 4) + 2, 8 * (cell % 4) + 2
+            labels[y:y + 3, x:x + 3] = cell + 1
+        chosen = {1, 6, 16}
+        shown = self._display(labels, [MaskSelection("FOV_A", "cells", c) for c in chosen])
+        for cell in range(1, 17):
+            drawn = bool(np.any(shown[labels == cell]))
+            self.assertEqual(drawn, cell in chosen, f"cell {cell}")
+
 
 class _Widget(SimpleNamespace):
     pass

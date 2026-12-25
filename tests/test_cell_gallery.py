@@ -958,6 +958,100 @@ class TestGalleryEdgeTileScale(unittest.TestCase):
         self.assertEqual(shapes, {(self.CROP_WIDTH // 2, self.CROP_WIDTH // 2, 3)})
 
 
+class _CountingLazy:
+    """A lazy array whose crops decode the whole array, as a TIFF-backed Dask array does."""
+
+    def __init__(self, array, counter=None):
+        self.array = array
+        self.shape = array.shape
+        self.dtype = array.dtype
+        self.counter = counter if counter is not None else {"decodes": 0}
+
+    def compute(self):
+        self.counter["decodes"] += 1
+        return self.array
+
+    def __getitem__(self, key):
+        return _CountingLazy(self.array[key], self.counter)
+
+
+class TestGalleryDecodesOncePerFov(unittest.TestCase):
+    """The tiles of one FOV share its decoded mask and channels within a render."""
+
+    def setUp(self):
+        clear_cell_colors()
+        self.addCleanup(clear_cell_colors)
+        rng = np.random.default_rng(0)
+        self.images = {fov: rng.random((60, 60)).astype(np.float32) for fov in ("A", "B")}
+        labels = np.zeros((60, 60), dtype=np.int32)
+        for i, (y, x) in enumerate(((15, 15), (15, 45), (45, 15), (45, 45)), start=1):
+            labels[y - 6:y + 6, x - 6:x + 6] = i
+        self.labels = labels
+        self.df = pd.DataFrame({
+            "FOV": ["A", "A", "A", "B", "A"],
+            "X": [15.0, 45.0, 15.0, 45.0, 45.0],
+            "Y": [15.0, 15.0, 45.0, 45.0, 45.0],
+            "label": [1, 2, 3, 4, 4],
+        })
+
+    def _viewer(self, lazy, cache=None):
+        viewer = MagicMock()
+        if lazy:
+            self.channel = {fov: _CountingLazy(img) for fov, img in self.images.items()}
+            self.mask = {fov: _CountingLazy(self.labels) for fov in self.images}
+        else:
+            self.channel = dict(self.images)
+            self.mask = {fov: self.labels for fov in self.images}
+        viewer.image_cache = {fov: {"c": self.channel[fov]} for fov in self.images}
+        viewer.mask_cache = {fov: {"cells": self.mask[fov]} for fov in self.images}
+        viewer.channel_level_cache = cache
+        viewer.load_fov = MagicMock()
+        return viewer
+
+    def _context(self, viewer):
+        return _RenderContext(
+            viewer=viewer, fov_key="FOV", x_key="X", y_key="Y", label_key="label",
+            selected_channels=("c",),
+            channel_settings={"c": ChannelRenderSettings(color=(1.0, 1.0, 1.0), contrast_min=0.0, contrast_max=1.0)},
+            crop_width=20, downsample_factor=1, overlay_snapshot=None, overlay_cache={},
+            mask_name="cells", highlight_rgb=(1.0, 1.0, 1.0), outline_thickness=1,
+            neighbor_outline_thickness=1, use_uniform_color=True,
+        )
+
+    def _tiles(self, viewer, rows):
+        context = self._context(viewer)
+        return [_render_tile_for_index(self.df, i, context) for i in rows], context
+
+    def test_tiles_of_one_fov_decode_mask_and_channel_once(self):
+        viewer = self._viewer(lazy=True)
+        tiles, _ = self._tiles(viewer, [0, 1, 2])
+        self.assertEqual(self.mask["A"].counter["decodes"], 1)
+        self.assertEqual(self.channel["A"].counter["decodes"], 1)
+        expected, _ = self._tiles(self._viewer(lazy=False), [0, 1, 2])
+        for got, want in zip(tiles, expected):
+            np.testing.assert_allclose(got, want, atol=1e-6)
+
+    def test_only_one_fov_is_held_and_tiles_stay_correct(self):
+        viewer = self._viewer(lazy=True)
+        tiles, context = self._tiles(viewer, [0, 3, 4])
+        self.assertEqual(context.fov_arrays["fov"], "A")
+        self.assertEqual(set(context.fov_arrays["data"]), {("mask", "cells"), ("channel", "c")})
+        expected, _ = self._tiles(self._viewer(lazy=False), [0, 3, 4])
+        for got, want in zip(tiles, expected):
+            np.testing.assert_allclose(got, want, atol=1e-6)
+
+    def test_reads_through_the_viewer_channel_cache_when_it_can(self):
+        from ueler.rendering.channel_cache import ChannelLevelCache
+
+        cache = ChannelLevelCache()
+        with patch("ueler.rendering.channel_cache._is_lazy", return_value=True), \
+                patch("ueler.rendering.channel_cache._materialise", side_effect=lambda a: np.asarray(a.compute())):
+            viewer = self._viewer(lazy=True, cache=cache)
+            self._tiles(viewer, [0, 1, 2])
+        self.assertEqual(self.channel["A"].counter["decodes"], 1)
+        self.assertEqual((cache.misses, cache.hits), (1, 2))
+
+
 if __name__ == "__main__":
     unittest.main()
 

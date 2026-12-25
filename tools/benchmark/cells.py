@@ -13,7 +13,11 @@ of the browser), then times what a user does with a cell table:
 * **write_back**: the table, with what the plugins added, written as h5ad.
 
 Each scenario reports wall time, renders and frames as ``run.py`` does, plus
-the process memory (RSS) before and after it. The process's peak RSS is
+the process memory (RSS) before and after it, and what it sends to the
+browser: the main canvas's frames plus every other widget message (the
+Gallery's tiles, the plots, the selection bar), counted where ipywidgets
+sends them. With a link's throughput and round trip, that is the transfer a
+remote user waits for on top of the kernel time. The process's peak RSS is
 reported for the whole run, so ``compare.py`` runs one process per dataset,
 version and repeat. Actions go through ``compat.py``; one a version cannot do
 is reported as ``n/a``.
@@ -49,6 +53,53 @@ def progress(event, name, **fields):
         fh.write(json.dumps({"event": event, "step": name, "t": round(time.time(), 3), **fields}) + "\n")
 
 
+class WidgetTraffic:
+    """Count the messages and bytes every widget sends to the browser.
+
+    Wraps ``ipywidgets.Widget._send``, which every state sync and custom
+    message of a widget goes through (anywidget's and ipympl's included), so
+    it counts the same in every UELer version. The main canvas's frames are
+    left out: ``run.Session`` already counts them as ``png_kb``.
+    """
+
+    def __init__(self, skip=(), widget_class=None):
+        if widget_class is None:
+            from ipywidgets import Widget as widget_class
+
+        Widget = widget_class
+        self.skip = [id(w) for w in skip]
+        self.reset()
+        original = Widget._send
+        traffic = self
+
+        def counting(widget, msg, buffers=None):
+            if id(widget) not in traffic.skip:
+                size = len(json.dumps(msg, default=str).encode())
+                size += sum(memoryview(b).nbytes for b in (buffers or ()))
+                traffic.messages += 1
+                traffic.bytes += size
+                name = type(widget).__name__
+                traffic.by_widget[name] = traffic.by_widget.get(name, 0) + size
+            return original(widget, msg, buffers)
+
+        Widget._send = counting
+
+    def reset(self):
+        self.messages = 0
+        self.bytes = 0
+        self.by_widget = {}
+
+    def record(self, rec):
+        rec["widget_messages"] = self.messages
+        rec["widget_kb"] = round(self.bytes / 1024, 1)
+        rec["widget_kb_by_type"] = {k: round(v / 1024, 1) for k, v in sorted(self.by_widget.items(), key=lambda kv: -kv[1])[:5]}
+        rec["to_browser_kb"] = round(rec.get("png_kb", 0) + self.bytes / 1024, 1)
+
+
+#: Set by ``main``: the widget traffic counter of this run.
+_TRAFFIC = None
+
+
 #: Scenario keys, in the order they run.
 SCENARIOS = ("load_table", "show_viewer", "lasso_select", "gallery_20", "gallery_100", "write_back")
 
@@ -60,6 +111,8 @@ def _scenario(s, name, results, action):
 
     rec = {"rss_mb_before": rss_mb()}
     progress("start", name)
+    if _TRAFFIC is not None:
+        _TRAFFIC.reset()
     try:
         with s.measure(rec):
             t = time.perf_counter()
@@ -68,6 +121,8 @@ def _scenario(s, name, results, action):
             rec["action_ms"] = round((time.perf_counter() - t) * 1000, 2)
         if isinstance(detail, dict):
             rec.update(detail)
+        if _TRAFFIC is not None:
+            _TRAFFIC.record(rec)
         rec["status"] = "ok"
     except compat.NotAvailable as exc:
         rec = {"status": "n/a", "reason": str(exc)}
@@ -129,16 +184,16 @@ def to_markdown(result):
         "",
         f"Viewer construction {result['construct_ms']:.0f} ms · peak RSS {result['peak_rss_mb']} MB",
         "",
-        "| Scenario | Status | Wall ms | Renders | PNG frames | RSS before → after (MB) | Detail |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| Scenario | Status | Wall ms | Renders | PNG frames | KB to the browser | RSS before → after (MB) | Detail |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for name in SCENARIOS:
         r = result["scenarios"].get(name, {})
         if r.get("status") != "ok":
-            lines.append(f"| {name} | {r.get('status')} | – | – | – | – | {r.get('reason') or r.get('error', '')} |")
+            lines.append(f"| {name} | {r.get('status')} | – | – | – | – | – | {r.get('reason') or r.get('error', '')} |")
             continue
         detail = ", ".join(f"{k} {r[k]}" for k in ("rows", "plugins", "selected", "cells_sent", "tiles", "gallery_renders", "file_mb") if k in r)
-        lines.append(f"| {name} | ok | {r['wall_ms']:.0f} | {r['renders']} | {r['png_frames']} | {r['rss_mb_before']} → {r['rss_mb_after']} | {detail} |")
+        lines.append(f"| {name} | ok | {r['wall_ms']:.0f} | {r['renders']} | {r['png_frames']} | {r.get('to_browser_kb', '–')} | {r['rss_mb_before']} → {r['rss_mb_after']} | {detail} |")
     return "\n".join(lines) + "\n"
 
 
@@ -153,7 +208,7 @@ def main(argv=None):
     p.add_argument("--dpr", type=float, default=1.0)
     p.add_argument("--progress", help="append one JSON line per step start/end here (used by scale.py)")
     a = p.parse_args(argv)
-    global _PROGRESS
+    global _PROGRESS, _TRAFFIC
     _PROGRESS = a.progress
 
     import run  # puts this repository on sys.path
@@ -174,6 +229,7 @@ def main(argv=None):
         progress("start", "construct")
         s = run.Session(str(images), masks=masks, settings=settings, dpr=a.dpr)
         progress("end", "construct", status="ok", wall_ms=round(s.construct_ms, 1))
+        _TRAFFIC = WidgetTraffic(skip=[s.viewer.image_display.fig.canvas])
         scenarios = run_cell_scenarios(s, table_path, scratch)
         result = {
             "dataset_label": a.label or data.name,

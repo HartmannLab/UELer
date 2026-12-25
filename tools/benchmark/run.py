@@ -436,7 +436,7 @@ def median_record(records):
     return out
 
 
-def run_scenarios(s, channels, repeats):
+def run_scenarios(s, channels, repeats, shown=None):
     v = s.viewer
     ui = v.ui_component
     res = {}
@@ -444,6 +444,8 @@ def run_scenarios(s, channels, repeats):
     picker = ui.channel_selector
     all_channels = list(getattr(picker, "allowed_tags", None) or getattr(picker, "options", ()))
     chosen = channels or all_channels
+    if shown:
+        chosen = chosen[:shown]
 
     # Add channels one by one (first time each channel is read from disk),
     # starting from an empty selection so the first add is measured too.
@@ -561,6 +563,7 @@ def main(argv=None):
     p.add_argument("--data", required=True, help="dataset root (synth.py layout: images/ + masks/) or an image folder")
     p.add_argument("--masks", help="mask folder (default: <data>/masks when it exists)")
     p.add_argument("--channels", nargs="*", help="channel names to use, in order (default: all)")
+    p.add_argument("--shown", type=int, help="show only the first N of the channels (default: all); the dataset still holds them all")
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--label", help="label for the report (default: data folder name)")
     p.add_argument("--out", help="write JSON here; a .md report is written next to it")
@@ -596,7 +599,7 @@ def main(argv=None):
             s.viewer.frame_format = a.frame_format
         if a.drag_preview_px is not None:
             s.viewer.drag_preview_px = a.drag_preview_px
-        scenarios = run_scenarios(s, a.channels, a.repeats)
+        scenarios = run_scenarios(s, a.channels, a.repeats, a.shown)
         result = {
             "dataset_label": a.label or data.name,
             "matplotlib_interactive": not a.no_interactive,

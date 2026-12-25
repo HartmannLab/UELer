@@ -1,4 +1,18 @@
 ### v0.6.3-alpha3
+**Large selections and the Cell Gallery stay fast on large images**
+
+- **Lasso and other large selections:** the selection outline compared the visible part of the mask once per selected cell, so a large selection cost cells × pixels. It now marks all selected cells in one pass (`np.isin`), in the main view and in the channel grid. A lasso of 47 868 cells in an 8192² px FOV takes 0.5 s instead of 51.9 s (3c80506) or 11.6 s (before this change); on ordinary datasets a lasso takes 32–78 ms instead of 53–358 ms.
+- **Cell Gallery:** every tile decoded its FOV's whole label mask, and each channel crop decoded the whole channel TIFF. The tiles of one FOV now share what was decoded for it within a render: the mask once, and each channel through the viewer's decoded channel cache, or decoded once when it is too large for that cache. Only one FOV is held at a time. 100 tiles from an 8192² px FOV take 0.76 s instead of 33.5 s, and 0.2 s instead of 0.7–0.85 s on ordinary datasets; peak memory went down (2.9 → 2.4 GB on the large image).
+- Found by the benchmark runs below; both slow paths were already in 3c80506. Details in `dev_note/issue_tracking/benchmark_extensions.md`.
+
+**Benchmarks: channel count, one very large image, and what cell-table operations send to the browser**
+
+- **Toolkit:** `run.py --shown N` and `compare.py --shown 3 0` compare 3 channels shown with all shown, with a table across datasets; render blocks also list opening time, first frame and peak memory. `cells.py` counts what each operation sends to the browser (every widget message, counted at `Widget._send`, plus the main canvas's frames), and `compare.py --suite cells --link MBIT_S RTT_MS` adds the transfer time over a link.
+- **Channel count** (5 to 80 channels, 1024² px, against 3c80506): only the channels shown matter, not those a dataset holds. Adding the 80th channel with 79 shown takes 238 ms (3c80506: 2 333 ms); a pan step stays at 30–49 ms with up to 80 shown (127–1 138 ms). A first FOV visit still grows with the channels shown (1.2 s with 80). With all 80 shown peak memory is higher (1.10 against 0.87 GB, decoded channels kept up to the cache budget).
+- **One very large image** (3 FOVs of 8192² px, 10 channels, 192 000 cells each): a pan step takes 32–39 ms (3c80506: 0.67–2.04 s), peak memory 2.1–2.8 GB (3.5–4.0 GB); a first FOV visit takes 1.6 s with 3 channels shown and 5.1–5.3 s with all 10, reading 128 MB per channel.
+- **Traffic to a remote browser** (S, M, L, at the 13.4 Mbit/s, 63 ms link of the remote sessions): the Gallery sends about 25 KB per tile in both versions, so 100 tiles take about 1.6 s to transfer, longer than they take to render. The lasso now sends a full frame (106–156 KB, about 0.15 s) where 3c80506 sent a small diff; write-back sends only a status line.
+- Results in `dev_note/benchmarks/`: `channels_vs_3c80506`, `large_image_vs_3c80506`, `cells_large_image_vs_3c80506`, `cells_SML_transfer_vs_3c80506`.
+
 **Benchmark results: UELer on a remote server, from a browser, against 3c80506**
 
 - Three sessions per version on a shared cluster node, the browser in VS Code over the office network (about 63 ms round trip, 13.4 Mbit/s for both), dataset M, the working tree sending JPEG frames: dragging is 2–3× faster end to end (a frame every 300 ms instead of 788 ms; the sharp frame after letting go 355 ms instead of 1.4 s) with frames 75–79 % smaller; a widget change takes 983 ms instead of 1 165 ms, most of it spent on the server before the frame is sent. Results in `dev_note/benchmarks/remote_vs_3c80506.md`; record in `dev_note/issue_tracking/benchmark_extensions.md`.

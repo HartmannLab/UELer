@@ -228,5 +228,70 @@ class RemoteKitTests(unittest.TestCase):
         self.assertIn("| 1000 ms | 250 ms | 500 ms | -75 % | -50 % |", md)
 
 
+class CompareChannelSweepTests(unittest.TestCase):
+    def setUp(self):
+        self.compare = _load("compare")
+
+    def test_shown_label_names_the_part_shown(self):
+        self.assertEqual(self.compare.shown_label(3, 40), "3 of 40 channels shown")
+        self.assertEqual(self.compare.shown_label(0, 40), "all 40 channels shown")
+        self.assertEqual(self.compare.shown_label(80, 40), "all 40 channels shown")
+
+    def test_summary_carries_opening_time_and_peak_memory(self):
+        runs = [{"scenarios": {}, "construct_ms": c, "first_frame_ms": 50.0, "peak_rss_mb": m} for c, m in ((100.0, 500.0), (300.0, 700.0), (200.0, 600.0))]
+        summary = self.compare.summarise(runs)
+        self.assertEqual((summary["_construct_ms"], summary["_first_frame_ms"], summary["_peak_rss_mb"]), (200.0, 50.0, 600.0))
+
+    def test_sweep_table_has_one_row_per_block(self):
+        side = lambda ms, mb: {"Add a marker channel": {"latency_ms": ms, "frames_until_correct": 1, "kb_until_correct": 300.0}, "_peak_rss_mb": mb}
+        blocks = [
+            {"dataset": "d5", "shown": "3 of 5 channels shown", "display": "x", "before": side(100.0, 500.0), "after": side(50.0, 400.0)},
+            {"dataset": "d5", "shown": "all 5 channels shown", "display": "x", "before": side(200.0, 520.0), "after": side(60.0, 410.0)},
+        ]
+        md = "\n".join(self.compare.sweep_markdown(blocks))
+        self.assertIn("| d5 | 3 of 5 channels shown | 100 → 50 | — | — | — | 500 → 400 |", md)
+        self.assertIn("| d5 | all 5 channels shown | 200 → 60 | — | — | — | 520 → 410 |", md)
+        full = self.compare.to_markdown({"before": {"ref": "3c80506"}, "runs": 1, "environment": {"platform": "p", "cpu_count": 1, "ram_gb": 1, "python": "3", "packages": {}}, "blocks": blocks})
+        self.assertIn("## d5 · 3 of 5 channels shown · canvas x", full)
+        self.assertIn("| Peak memory of the process | 500 MB | 400 MB | -20 % | — | — |", full)
+
+
+class BrowserTrafficTests(unittest.TestCase):
+    def test_widget_traffic_counts_every_widget_but_the_skipped_one(self):
+        class FakeWidget:
+            def _send(self, msg, buffers=None):
+                pass
+
+        class Counted(FakeWidget):
+            pass
+
+        cells = _load("cells")
+        skipped, counted = FakeWidget(), Counted()
+        traffic = cells.WidgetTraffic(skip=[skipped], widget_class=FakeWidget)
+        counted._send({"method": "update", "state": {"value": 5}})
+        skipped._send({"method": "update", "state": {"value": 7}})
+        counted._send({"x": 1}, buffers=[b"\0" * 4096])
+        rec = {"png_kb": 10.0}
+        traffic.record(rec)
+        self.assertEqual(rec["widget_messages"], 2)
+        self.assertEqual(list(rec["widget_kb_by_type"]), ["Counted"])
+        self.assertEqual(traffic.bytes, len(b'{"method": "update", "state": {"value": 5}}') + len(b'{"x": 1}') + 4096)
+        self.assertAlmostEqual(rec["to_browser_kb"], 10.0 + rec["widget_kb"], delta=0.11)
+        traffic.reset()
+        self.assertEqual((traffic.messages, traffic.bytes), (0, 0))
+
+    def test_cell_table_report_adds_kb_and_transfer_over_a_link(self):
+        compare = _load("compare")
+        self.assertAlmostEqual(compare.transfer_ms(1000.0, {"mbit_s": 8.192, "rtt_ms": 50.0}), 1050.0)
+        runs = [{"scenarios": {"gallery_100": {"status": "ok", "wall_ms": 900.0, "to_browser_kb": kb}}, "peak_rss_mb": 500.0} for kb in (2400.0, 2500.0, 2600.0)]
+        side = compare.summarise_cells(runs)
+        self.assertEqual(side["Cell Gallery, 100 tiles"]["to_browser_kb"], 2500.0)
+        env = {"platform": "p", "cpu_count": 1, "ram_gb": 1, "python": "3", "packages": {}, "data_storage": "ssd"}
+        result = {"before": {"ref": "3c80506"}, "runs": 3, "environment": env, "link": {"mbit_s": 8.192, "rtt_ms": 50.0}, "blocks": [{"dataset": "d", "table_format": "csv", "before": side, "after": side}]}
+        md = compare.cells_to_markdown(result)
+        self.assertIn("| Cell Gallery, 100 tiles | 900 | 900 | +0 % | 2500 → 2500 | 2550 → 2550 |", md)
+        self.assertIn("8.192 Mbit/s plus one round trip of 50 ms", md)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -783,8 +783,10 @@ class ImageDisplay:
                 )
             if selected_mask_visible_ds is None:
                 selected_mask_visible_ds = np.zeros_like(mask_visible_ds)
-            for mask_id in matching_ids:
-                selected_mask_visible_ds[mask_visible_ds == mask_id] = mask_id
+            # One pass over the pixels for all selected cells: a comparison
+            # per cell made a large selection cost cells × pixels.
+            hit = np.isin(mask_visible_ds, np.fromiter(matching_ids, dtype=np.int64, count=len(matching_ids)))
+            selected_mask_visible_ds[hit] = mask_visible_ds[hit]
 
         if selected_mask_visible_ds is None:
             if not do_not_reset:

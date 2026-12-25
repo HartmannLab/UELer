@@ -405,8 +405,9 @@ class GridChannelDisplay:
                 )
             if selected_mask_visible_ds is None:
                 selected_mask_visible_ds = np.zeros_like(mask_slice)
-            for mask_id in matching_ids:
-                selected_mask_visible_ds[mask_slice == mask_id] = mask_id
+            # One pass for all selected cells (see ImageDisplay.update_patches).
+            hit = np.isin(mask_slice, np.fromiter(matching_ids, dtype=np.int64, count=len(matching_ids)))
+            selected_mask_visible_ds[hit] = mask_slice[hit]
 
         if selected_mask_visible_ds is None:
             self.fig.canvas.draw_idle()

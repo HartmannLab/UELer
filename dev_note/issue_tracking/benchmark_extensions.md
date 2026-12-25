@@ -1,6 +1,6 @@
 # Benchmark extensions: cell-table operations, scale, remote data
 
-**Status:** steps 1–5 built 2026-12-22; step 7 done: the local runs 2026-12-23 (with the selection-lookup fix they led to) and the remote browser sessions 2026-12-24. Open: the headless `compare.py` run on the server, to split the ~1 s a widget change takes there.
+**Status:** steps 1–5 built 2026-12-22; step 7 done: the local runs 2026-12-23 (with the selection-lookup fix they led to), the remote browser sessions 2026-12-24, and on 2026-12-25 the channel-count sweep, one very large image, the KB each cell-table operation sends to the browser (with the lasso and Gallery fixes they led to). Open: the headless `compare.py` run on the server, to split the ~1 s a widget change takes there, and a record of the server's hardware (CPU, RAM, storage type).
 
 ## Problem
 
@@ -257,3 +257,79 @@ UELer and the M dataset on a shared cluster node, the browser in VS Code on Wind
 
 ### **Tests**
 - ✅ Six sessions saved and summarised with `remote_report.py`: 3 per version, the same canvas size (952 px) and link in all.
+
+---
+
+## **Update Summary: step 7 — channel count, one very large image, traffic to the browser, and the lasso and Gallery fixes (commit pending)**
+
+The runs so far varied the dataset's size but never its channel count (10 in every preset, 6 on the ladder), and no FOV was larger than 2048² px; the cell-table operations reported kernel time only, not what reaches a remote browser. All three were added and run against 3c80506. The large image exposed two slow paths, both present in 3c80506 as well, which were fixed before the cell-table numbers were kept. Machine as before: Apple M3 Pro, 12 CPUs, 18 GB RAM, internal SSD, macOS 26.7, Python 3.10.
+
+---
+
+### **Actions Taken**
+- **Channels shown as a parameter:**  
+  `run.py --shown N` shows only the first N channels; `compare.py --shown 3 0` runs one block per value (0 = all) and adds a table across datasets (add a channel, pan step, first FOV visit, opening the viewer, peak memory). Every render block now also lists the time to open the viewer, its first frame and the process's peak memory.
+- **Traffic to the browser in the cell-table suite:**  
+  `cells.py` counts every widget message where ipywidgets sends it (`Widget._send`), plus the main canvas's frames that `run.Session` already counts, as `to_browser_kb` per scenario, with the largest senders by widget type. Counting at `Widget._send` was chosen because it is the one path every state sync and custom message takes, anywidget's and ipympl's included, so it counts the same in both versions without knowing their widgets. Timing these operations in the browser was ruled out: the Gallery's tiles are data URIs inside a widget trait in both versions, which the browser panel (it hooks blob URLs) cannot see, and the lasso would be counted as a drag. `compare.py --suite cells --link MBIT_S RTT_MS` adds the transfer time over a link: the KB at that rate plus one round trip. Write-back sends only a status line, so its remote cost is the server's storage, which the headless run on the server measures.
+- **Datasets:** 4 FOVs of 1024² px, 3 000 cells each, with 5, 10 (preset S), 20, 40 and 80 channels; and 3 FOVs of 8192² px, 10 channels, 192 000 cells each (2.2 GB on disk, uncompressed TIFF strips of 16 rows, zlib).
+- **Lasso outline fix:**  
+  `ImageDisplay.update_patches` compared the visible label slice with each selected cell in turn, so a selection cost cells × pixels; a lasso around the central quarter of the 8192² FOV selects 47 868 cells and took 11.6 s in the outline step alone. One `np.isin` pass over the slice now marks all selected cells; `ChannelGridDisplay` had the same loop and got the same change. The profile also showed nine `update_patches` calls in the run, which first looked like nine per lasso; a stack trace showed one per lasso, the others from clearing the selection and other scenarios.
+- **Gallery decode fix:**  
+  `_render_tile_for_index` decoded the FOV's whole label mask for every tile (`_resolve_mask_array` → `compute()` on the lazy mask, about 225 ms each at 8192²), and each channel crop decoded the whole channel TIFF (about 120 ms), because one TIFF page is one Dask task. The tiles of one FOV now share what was decoded for it within a render (`_fov_scratch`): the mask once, and each channel through the viewer's decoded channel cache (`_gallery_channel_reader`, the cache the main view uses) or, when the channel is too large for that cache's per-entry cap (64 MB, so above about 5 800² px for uint16), decoded once and cropped from memory. `render_crop_to_array` gained a `channel_reader` argument passed through to `render_fov_to_array`.  
+  Only one FOV is held at a time: a gallery drawn from many FOVs would otherwise keep every FOV's decoded channels until the render ends. Caching the decoded mask on the viewer across renders was ruled out for the same reason (268 MB per 8192² int32 mask); within one render it is freed when the next FOV starts or the render ends. Peak memory of the 8192² run went down (2.9 → 2.4 GB), because tiles no longer each materialise a full channel.
+- **Not rerun:** the scaling ladder (125 to 8 000 FOVs) keeps its lasso and Gallery times from before these fixes; they were under 1.1 s there, as its FOVs are 256² px.
+
+---
+
+### **Results**
+
+- **Channel count** (`dev_note/benchmarks/channels_vs_3c80506.md`, pixel ratio 1, median of 3 runs).
+  The channels a dataset holds do not matter, only those shown: with 3 shown every operation is flat from 5 to 80 channels in both versions (working tree: pan step 34–36 ms, add a channel 68–73 ms, first FOV visit 95–100 ms). Adding the k-th channel with k already shown, from the 80-channel runs:
+
+  | Channels shown | 2 | 5 | 10 | 20 | 40 | 60 | 80 |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 3c80506 (ms) | 119 | 203 | 334 | 626 | 1 177 | 1 744 | 2 333 |
+  | Working tree (ms) | 69 | 79 | 87 | 101 | 146 | 200 | 238 |
+
+  With all channels shown, a pan step stays at 30–49 ms from 5 to 80 channels (3c80506: 127–1 138 ms). A first FOV visit still grows with the channels shown, since each is read from disk: 128 ms with 5, 1 173 ms with 80 (3c80506: 176 ms, 3 135 ms). Peak memory with all 80 shown is higher in the working tree, 1.10 against 0.87 GB, because decoded channels are kept up to the cache's 512 MiB budget; with 3 shown it is lower (0.52–0.56 against 0.59–0.62 GB).
+- **One very large image** (`dev_note/benchmarks/large_image_vs_3c80506.md`, 3 or 10 channels shown, pixel ratio 1 and 2).
+  Pan and zoom stay interactive: a pan step takes 32–39 ms (3c80506: 0.67–2.04 s), a rectangle zoom 48–182 ms (0.60–1.85 s). Adding a channel takes 0.64–0.78 s and a first FOV visit 1.6–1.7 s with 3 shown and 5.1–5.3 s with all 10: it reads and decompresses 128 MB per channel. Peak memory is 2.1–2.8 GB against 3.5–4.0 GB; nothing ran out of memory. Opening the viewer takes 1.8 s (3c80506: 2.2 s).
+- **Cell-table operations on the large image, after the fixes** (`dev_note/benchmarks/cells_large_image_vs_3c80506.md`): lasso 0.51 s (3c80506: 51.9 s), Gallery with 20 tiles 0.61 s (6.6 s), with 100 tiles 0.76 s (33.5 s), table load 1.0 s (1.5 s), write-back 0.46 s (0.48 s), peak memory 2.4 GB (2.9 GB).
+- **Cell-table operations on S, M, L with traffic and transfer** (`dev_note/benchmarks/cells_SML_transfer_vs_3c80506.md`, link 13.4 Mbit/s and 63 ms as measured in the remote sessions). The fixes also pay off at ordinary sizes: the lasso takes 32–78 ms (3c80506: 53–358 ms), the Gallery with 100 tiles 192–201 ms (667–845 ms). What goes to the browser:
+
+  | Operation | KB, 3c80506 → working tree | Transfer at the link (ms) |
+  | --- | --- | --- |
+  | Lasso | 9 → 106–156 | 69 → 128–158 |
+  | Gallery, 20 tiles | 479–497 → 511–526 | 356–367 → 376–385 |
+  | Gallery, 100 tiles | 2 439–2 524 → 2 422–2 505 | 1 554–1 606 → 1 544–1 595 |
+  | Opening the viewer with its plugins | 186–197 → 203–214 | 177–183 → 187–194 |
+  | Write-back | 8 → 8 | 68 → 68 |
+
+  The lasso now sends the full frame where 3c80506 sent a small diff (the same trade as for the release frame of a pan). The Gallery sends the same in both versions, about 25 KB per tile as PNG data URIs; over this link 100 tiles take about 1.6 s, longer than the kernel needs to render them. That is the largest remaining remote cost among the cell-table operations; JPEG tiles would cut it, and are not done.
+
+---
+
+### **Files Changed**
+- `ueler/viewer/image_display.py` — `update_patches` matches all selected cells in one `np.isin` pass.
+- `ueler/viewer/channel_grid_view.py` — the same for the channel grid's panes.
+- `ueler/viewer/plugin/cell_gallery.py` — `_fov_scratch` and `_gallery_channel_reader`; `_RenderContext.fov_arrays`; tiles share one FOV's decoded mask and channels.
+- `ueler/rendering/engine.py` — `render_crop_to_array(channel_reader=...)`.
+- `tools/benchmark/run.py` — `--shown`.
+- `tools/benchmark/compare.py` — `--shown`, the opening and peak-memory rows, the table across datasets, `--link` and the KB and transfer columns of the cell-table report.
+- `tools/benchmark/cells.py` — `WidgetTraffic`, `to_browser_kb` per scenario.
+- `tools/benchmark/README.md` — channels shown, traffic and `--link`.
+- `tests/test_selection_style.py` — only the selected cells of many are drawn.
+- `tests/test_cell_gallery.py` — one decode per FOV for mask and channel, one FOV held, reading through the viewer's channel cache, tiles unchanged.
+- `tests/test_benchmark_tools.py` — `shown_label`, the opening rows and the table across datasets, `WidgetTraffic`, the transfer column.
+- `dev_note/benchmarks/channels_vs_3c80506.{md,json}`, `large_image_vs_3c80506.{md,json}`, `cells_large_image_vs_3c80506.{md,json}`, `cells_SML_transfer_vs_3c80506.{md,json}` — new results.
+- `dev_note/topic_mask_rendering_highlighting_coloring.md`, `dev_note/topic_roi_gallery_expression.md` — the one-pass highlight, the shared decode and the tile size.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_benchmark_tools tests.test_cell_gallery tests.test_selection_style
+python tools/run_test_suite.py --max-skips 0
+```
+- ✅ All tests passed (1 926 on Python 3.10 and 3.12, none skipped)
+

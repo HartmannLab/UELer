@@ -618,6 +618,7 @@ def render_crop_to_array(
     skip_image_layer: bool = False,
     pad_to_size: bool = False,
     pad_color: ColorTuple = (1.0, 1.0, 1.0),
+    channel_reader: Optional[ChannelReader] = None,
 ) -> np.ndarray:
     """Render a square cutout centred on ``center_xy``.
 
@@ -625,7 +626,7 @@ def render_crop_to_array(
     ``size_px`` unless ``pad_to_size`` is set, in which case the missing strip is filled with
     ``pad_color`` and the output is exactly the requested size. Callers that re-derive the
     clamped region themselves (e.g. batch export overlay registration) must leave
-    ``pad_to_size`` off.
+    ``pad_to_size`` off. ``channel_reader`` is passed to :func:`render_fov_to_array`.
     """
 
     bounds = _infer_region(channel_arrays, selected_channels)
@@ -651,6 +652,7 @@ def render_crop_to_array(
         annotation=annotation,
         masks=masks,
         skip_image_layer=skip_image_layer,
+        channel_reader=channel_reader,
     )
     if not pad_to_size:
         return array

@@ -134,6 +134,7 @@ sequenceDiagram
 - Reads `self.main_viewer.full_resolution_label_masks` (populated by `update_display`).
 - Slices the label array to the current viewport using `[ymin:ymax:downsample_factor, xmin:xmax:downsample_factor]`.
 - Paints the matching IDs with `paint_selection` onto a copy of `self.combined`. The label slice keeps the real IDs; the earlier `uint8` cast, which dropped IDs that are multiples of 256, is gone.
+- Finds the selected cells' pixels in one `np.isin` pass over the slice. It used to compare the slice once per selected cell, so a large selection cost cells × pixels: a lasso of 47 868 cells in an 8192² FOV took 11.6 s, now 0.5 s. `ChannelGridDisplay` does the same for its panes.
 - Supports multi-select (Ctrl+click) and right-click clear.
 
 ### Map mode highlight flow
