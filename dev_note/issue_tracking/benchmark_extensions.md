@@ -1,6 +1,6 @@
 # Benchmark extensions: cell-table operations, scale, remote data
 
-**Status:** steps 1–5 built 2026-12-22; step 7 done: the local runs 2026-12-23 (with the selection-lookup fix they led to), the remote browser sessions 2026-12-24, and on 2026-12-25 the channel-count sweep, one very large image, the KB each cell-table operation sends to the browser (with the lasso and Gallery fixes they led to). Server hardware recorded and the headless runs on the server done, 2026-12-25 (2 × AMD EPYC 7763, 2 TB RAM, NFS v4 storage). Open: about 0.6 s of a remote widget change in the working tree that kernel time, transfer and decode do not account for (see the last update summary).
+**Status:** steps 1–5 built 2026-12-22; step 7 done: the local runs 2026-12-23 (with the selection-lookup fix they led to), the remote browser sessions 2026-12-24, and on 2026-12-25 the channel-count sweep, one very large image, the KB each cell-table operation sends to the browser (with the lasso and Gallery fixes they led to). Server hardware recorded and the headless runs on the server done, 2026-12-25 (2 × AMD EPYC 7763, 2 TB RAM, NFS v4 storage). Found 2026-12-25: the ~0.6 s of a remote channel add not spent in the kernel's render, transfer or decode is the browser building the rebuilt channel-controls panel (65–93 new widget models per add) before it requests the frame; fixed the same day: a channel add now creates only the new channel's 19 widget models (see the last two update summaries). Still to do: a remote session to measure the effect in the browser.
 
 ## Problem
 
@@ -352,8 +352,13 @@ The kernel side of the remote setup: `compare.py` for the render path and for th
   lasso 156 ms (3c80506: 322), Gallery 20 tiles 173 ms (457), 100 tiles 785 ms (2 395), table load 116 ms (175), write-back 231 ms (235), opening the viewer with its plugins 972 ms (922), peak memory 443 MB (431). The KB to the browser match the developer machine's, as they should: they do not depend on the machine.
 - **Render path in the browser sessions' setup** (M, 952 px, JPEG):  
   add a channel 134 ms (3c80506: 707), mask outlines 141 ms (446), first FOV visit 410 ms (978), FOV visited before 114 ms (535), pan step 82 ms (612), rectangle zoom 57 ms (383). The frames match the sessions: 190–195 KB per widget change here, 190.8 KB in the browser.
-- **Where the ~1 s of a remote widget change goes, and what is not explained.**  
-  The sessions' widget changes (three channels added, mask outlines, a first and a repeated FOV visit) need a median of about 134 ms in the kernel on this node. Transfer of the 191 KB frame takes about 0.18 s with the round trip, and the browser decodes it in 62 ms: about 0.37 s in all, against 0.98 s measured from input to frame on screen. For 3c80506 the same sum (about 0.62 s kernel, 0.58 s transfer, 47 ms decode) is about 1.24 s against 1.16 s measured, so the parts account for the whole there. A fixed cost of the path between browser and kernel (VS Code's Jupyter connection) would show in both versions; the ~0.6 s left over in the working tree is therefore specific to it in a live session, and is not located yet. Candidates, none checked: work the live viewer does on a widget change that the headless run does not (the kernel-side timer of single sessions reported about 300 ms of encoding per frame on this node, more than the headless run's whole 134 ms); widgets in the working tree that take two clicks less than 0.5 s apart, which the browser panel merges into one input timed from the first; or the frame being sent later than rendered. The sessions' kernel-side records, on the server, hold per-frame render and encode times and are the next thing to read.
+- **Where the ~1 s of a remote widget change goes.**  
+  The sessions' widget changes (three channels added, mask outlines, a first and a repeated FOV visit) need a median of about 134 ms in the kernel on this node in the headless run; transfer of the 191 KB frame takes about 0.18 s with the round trip, and the browser decodes it in 62 ms. That is about 0.37 s, against 0.98 s measured in the browser, while for 3c80506 the same sum (about 1.24 s) matches its 1.16 s.
+- **The gap is the browser building widgets before it asks for the frame.**  
+  The sessions' kernel-side records (`kernel_interactions` in the saved session files, kept outside the repository) time each widget change in the live kernel, from the message arriving to the frame sent. Adding a channel took 685–1 078 ms there in the working tree, of which render and encode were 65–160 ms; mask outlines and FOV switches took 154–403 ms. 3c80506 shows the same pattern (channel adds 1.0–1.8 s against about 0.55 s of render and encode), but its larger render and its PNG frames made the parts add up there. Two facts explain it:
+  - matplotlib's `draw_idle` on the web canvas does not draw: it sends a `draw` event to the browser, and the frame is drawn and sent only when the browser answers with a draw request (`handle_draw`). The headless harness answers at once.
+  - Adding a channel rebuilds the whole channel-controls panel (`update_controls` → `_rebuild_controls`): new boxes and labels for every channel shown and fresh `layout` and `style` objects for the reused controls, each a new widget model. Counted headless on preset S: 65 new widget models for the 4th channel, 79 for the 5th, 93 for the 6th (3c80506: 59, 73, 87). The browser creates a view for each, and tears down the old panel, before it answers the draw request; in VS Code over the remote link that took 0.5–0.9 s.
+  So the gap is neither the network nor the kernel's render: it grows with the number of channels shown and would shrink if adding a channel created only the new channel's controls. Mask outlines and FOV switches create no such widgets, which is why they show no gap.
 ---
 
 ### **Files Changed**
@@ -365,3 +370,36 @@ The kernel side of the remote setup: `compare.py` for the render path and for th
 ### **Tests**
 - ✅ No code changed; the three runs completed with 3 runs per version.
 
+---
+
+## **Update Summary: adding a channel creates only that channel's controls (commit pending)**
+
+The remote sessions' kernel-side records showed adding a channel spending 0.5–0.9 s waiting for the browser, which was building the channel-controls panel rebuilt on every add (previous summary). The panel now reuses what it built.
+
+---
+
+### **Actions Taken**
+- **Rows, layouts and styles built once:**  
+  `ImageMaskViewer._rebuild_controls` keeps each channel's row (`ui_component.channel_group_controls`) and each mask's row (`mask_row_controls`) and reuses them; reused controls no longer get fresh `layout`, `style` and `description` values, which were identical to those set at creation but each a new widget model. Slider ranges are still updated (unchanged values send nothing). A colour dropdown is re-laid out only when the colour list changes, since its width follows the longest name. A cached row that no longer holds its channel's controls (`_channel_group_holds`) is rebuilt.
+- **Effect, counted headless** (preset S, channels whose controls were never built):  
+  adding the 4th, 5th and 6th channel creates 19 widget models each, against 65, 79 and 93 before (3c80506: the same 65, 79, 93); a channel shown again, a reorder and a FOV switch create none. Kernel time of the control rebuild goes from 34 to 12–16 ms.
+- **Ruled out:** updating the existing rows' children in place without caching rows (the `HBox`/`VBox` and their layouts would still be created anew per rebuild), and hiding rows of channels not shown instead of removing them (every channel would keep a row in the browser from the start, which with tens of channels is the cost being removed).
+- **Not measured yet:** the effect in the browser. A remote session (`tools/benchmark/remote_session.ipynb`) would show it in the *Widget change* rows; the headless benchmark cannot, since it answers the draw request at once.
+
+---
+
+### **Files Changed**
+- `ueler/viewer/main_viewer.py` — `_control_cache`, `_channel_group_holds`; `_rebuild_controls` reuses rows, layouts and styles.
+- `ueler/viewer/ui_components.py` — `channel_group_controls`, `mask_row_controls`.
+- `tests/test_channel_controls_reuse.py` — new: existing rows kept on an add, layouts and styles kept, a channel shown again gets its row back, slider ranges still follow the statistics, colour dropdowns re-laid out only when the colour list changes, a stale row rebuilt, mask rows built once.
+- `dev_note/FOV_load_cycle.md` — the control rows built once, and why.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_channel_controls_reuse tests.test_issue126_chip_reorder
+python tools/run_test_suite.py --max-skips 0
+```
+- ✅ The new tests fail on the previous code (5 of 9) and pass now
+- ✅ All tests passed (1 935 on Python 3.10 and 3.12, none skipped)

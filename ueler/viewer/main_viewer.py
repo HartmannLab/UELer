@@ -261,6 +261,20 @@ def _channel_header_row_layout() -> Layout:
     )
 
 
+def _channel_group_holds(group, visibility_checkbox, color_dropdown, contrast_min_slider, contrast_max_slider) -> bool:
+    """True when the cached channel row *group* still holds these controls."""
+    try:
+        header, low, high = group.children
+        return (
+            low is contrast_min_slider
+            and high is contrast_max_slider
+            and header.children[0] is visibility_checkbox
+            and header.children[2] is color_dropdown
+        )
+    except (AttributeError, TypeError, ValueError, IndexError):
+        return False
+
+
 def _channel_group_layout() -> Layout:
     """Grouped channel block layout containing header, Min, and Max rows."""
     return Layout(
@@ -3765,9 +3779,25 @@ class ImageMaskViewer:
         with _batched_display_updates(self):
             self._rebuild_controls()
 
+    def _control_cache(self, name):
+        """Return the ``ui_component`` dict *name*, creating it when missing."""
+        cache = getattr(self.ui_component, name, None)
+        if cache is None:
+            cache = {}
+            setattr(self.ui_component, name, cache)
+        return cache
+
     def _rebuild_controls(self):
+        # Every widget object created here is a new widget model the browser
+        # has to build before it answers the canvas's draw request, so the
+        # frame waits for them. Controls, their rows and their layouts are
+        # therefore created once per channel or mask and reused afterwards:
+        # adding a channel creates only that channel's widgets.
         channel_widgets = []
         color_options = tuple(self.predefined_colors.keys())
+        channel_groups = self._control_cache("channel_group_controls")
+        relayout_colors = getattr(self, "_channel_color_layout_options", None) != color_options
+        self._channel_color_layout_options = color_options
 
         # Ensure max values are computed for selected channels
         fov_name = self.ui_component.image_selector.value
@@ -3782,9 +3812,9 @@ class ImageMaskViewer:
             # Reuse existing controls if they exist
             if channel in self.ui_component.color_controls:
                 color_dropdown = self.ui_component.color_controls[channel]
-                color_dropdown.description = ""
-                color_dropdown.style = {'description_width': '0px'}
-                color_dropdown.layout = _channel_color_dropdown_layout(color_options)
+                if relayout_colors:
+                    # Its width follows the longest colour name.
+                    color_dropdown.layout = _channel_color_dropdown_layout(color_options)
             else:
                 color_dropdown = Dropdown(
                     options=list(color_options),
@@ -3809,7 +3839,6 @@ class ImageMaskViewer:
                 )
                 visibility_checkbox.observe(lambda change, ch=channel: self.update_display(self.current_downsample_factor), names='value')
                 self.ui_component.channel_visibility_controls[channel] = visibility_checkbox
-            visibility_checkbox.layout = _channel_visibility_checkbox_layout()
 
             if channel in self.ui_component.contrast_min_controls:
                 contrast_min_slider = self.ui_component.contrast_min_controls[channel]
@@ -3817,9 +3846,6 @@ class ImageMaskViewer:
                 contrast_min_slider.step = step_size
                 contrast_min_slider.readout_format = readout_format
                 contrast_min_slider.value = min(contrast_min_slider.value, max_value)
-                contrast_min_slider.layout = _channel_slider_layout()
-                contrast_min_slider.description = 'Min'
-                contrast_min_slider.style = {'description_width': '42px'}
             else:
                 contrast_min_slider = FloatSlider(
                     value=0.0,
@@ -3841,9 +3867,6 @@ class ImageMaskViewer:
                 contrast_max_slider.step = step_size
                 contrast_max_slider.readout_format = readout_format
                 contrast_max_slider.value = max(min(contrast_max_slider.value, max_value), contrast_min_slider.value)
-                contrast_max_slider.layout = _channel_slider_layout()
-                contrast_max_slider.description = 'Max'
-                contrast_max_slider.style = {'description_width': '42px'}
             else:
                 contrast_max_slider = FloatSlider(
                     value=max_value,
@@ -3859,20 +3882,23 @@ class ImageMaskViewer:
                 contrast_max_slider.observe(lambda change, ch=channel: self.update_display(self.current_downsample_factor), names='value')
                 self.ui_component.contrast_max_controls[channel] = contrast_max_slider
 
-            marker_name_label = HTML(
-                value=f"<div style='font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'>{html_lib.escape(str(channel))}</div>",
-                layout=_channel_marker_label_layout(),
-            )
+            channel_group = channel_groups.get(channel)
+            if not _channel_group_holds(channel_group, visibility_checkbox, color_dropdown, contrast_min_slider, contrast_max_slider):
+                marker_name_label = HTML(
+                    value=f"<div style='font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'>{html_lib.escape(str(channel))}</div>",
+                    layout=_channel_marker_label_layout(),
+                )
 
-            channel_header = HBox(
-                [visibility_checkbox, marker_name_label, color_dropdown],
-                layout=_channel_header_row_layout()
-            )
+                channel_header = HBox(
+                    [visibility_checkbox, marker_name_label, color_dropdown],
+                    layout=_channel_header_row_layout()
+                )
 
-            channel_group = VBox(
-                [channel_header, contrast_min_slider, contrast_max_slider],
-                layout=_channel_group_layout(),
-            )
+                channel_group = VBox(
+                    [channel_header, contrast_min_slider, contrast_max_slider],
+                    layout=_channel_group_layout(),
+                )
+                channel_groups[channel] = channel_group
             channel_widgets.append(channel_group)
 
         if channel_widgets:
@@ -3908,13 +3934,6 @@ class ImageMaskViewer:
                 # Dropdown to select mask color
                 if mask_name in self.ui_component.mask_color_controls:
                     mask_color_dropdown = self.ui_component.mask_color_controls[mask_name]
-                    mask_color_dropdown.layout = Layout(
-                        width='calc(100% - 5px)',
-                        max_width='calc(100% - 5px)',
-                        min_width='0',
-                        box_sizing='border-box',
-                        flex='1 1 auto',
-                    )
                 else:
                     mask_color_dropdown = Dropdown(
                         options=list(self.predefined_colors.keys()),
@@ -3933,6 +3952,11 @@ class ImageMaskViewer:
                     mask_color_dropdown.observe(lambda change, mn=mask_name: self.update_display(self.current_downsample_factor), names='value')
                     self.ui_component.mask_color_controls[mask_name] = mask_color_dropdown
 
+                mask_rows = self._control_cache("mask_row_controls")
+                mask_control = mask_rows.get(mask_name)
+                if mask_control is not None and tuple(mask_control.children) == (mask_color_dropdown, display_checkbox):
+                    mask_widgets.append(mask_control)
+                    continue
                 mask_control = HBox(
                     [mask_color_dropdown, display_checkbox],
                     layout=Layout(
@@ -3948,6 +3972,7 @@ class ImageMaskViewer:
                         box_sizing='border-box',
                     )
                 )
+                mask_rows[mask_name] = mask_control
                 mask_widgets.append(mask_control)
 
         if mask_widgets:

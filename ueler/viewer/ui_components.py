@@ -1144,6 +1144,10 @@ class uicomponents:
         self.channel_visibility_controls = {}
         self.mask_color_controls = {}
         self.mask_display_controls = {}
+        # Rows of the channel and mask sections, built once and reused (see
+        # ImageMaskViewer._rebuild_controls).
+        self.channel_group_controls = {}
+        self.mask_row_controls = {}
 
         # Annotation controls (initially disabled until annotations are detected)
         self.annotation_controls_header = HTML(value='<b>Pixel annotations</b>')

@@ -1,4 +1,9 @@
 ### v0.6.3-alpha3
+**Adding a channel creates only that channel's controls**
+
+- Adding a channel rebuilt the whole channel-controls panel: new rows, labels, layouts and styles for every channel shown, 65 widget models for the 4th channel and 93 for the 6th (3c80506 alike). The browser builds each one before it asks for the next frame of the image, so in a remote browser a channel add waited 0.5–0.9 s on top of rendering, as the kernel-side records of the remote sessions showed: this is the ~0.6 s of a remote widget change that the benchmark entry below could not yet place. Rows, layouts and styles are now built once per channel and mask and reused: a new channel creates 19 widget models whatever the number already shown, and a channel shown again, a reorder or a FOV switch create none. Slider ranges still follow the channel's statistics; colour dropdowns are re-laid out only when the colour list changes.
+- Tests: `tests/test_channel_controls_reuse.py`. Details in `dev_note/issue_tracking/benchmark_extensions.md` and `dev_note/FOV_load_cycle.md`.
+
 **Large selections and the Cell Gallery stay fast on large images**
 
 - **Lasso and other large selections:** the selection outline compared the visible part of the mask once per selected cell, so a large selection cost cells × pixels. It now marks all selected cells in one pass (`np.isin`), in the main view and in the channel grid. A lasso of 47 868 cells in an 8192² px FOV takes 0.5 s instead of 51.9 s (3c80506) or 11.6 s (before this change); on ordinary datasets a lasso takes 32–78 ms instead of 53–358 ms.
