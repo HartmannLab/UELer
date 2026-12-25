@@ -2,7 +2,7 @@
 
 Browser side: from the input until the frame is decoded on screen, as `LatencyTimer`'s browser panel measures it. Median over sessions.
 
-Kernel and data on a cluster node (Linux x86_64, Python 3.10, matplotlib 3.10.7; shared node), browser in VS Code 1.150 on Windows over the office network. Synthetic dataset, preset M (50 FOVs, 1024² px, 10 channels). Canvas 952 × 952 device px, pixel ratio 1. The same three channels at the start and the same three added in every session. 3c80506 sends PNG; the working tree was set to JPEG (Advanced Settings → Frame format). Three sessions per version, alternating; each interaction three times per session (`tools/benchmark/remote_session.ipynb`), 2026-12-24.
+Kernel and data on a cluster node (Linux x86_64, 2 × AMD EPYC 7763, 128 cores / 256 threads, 2 TB RAM, data on NFS v4 network storage, Python 3.10, matplotlib 3.10.7; shared with other users' jobs), browser in VS Code 1.150 on Windows over the office network. Synthetic dataset, preset M (50 FOVs, 1024² px, 10 channels). Canvas 952 × 952 device px, pixel ratio 1. The same three channels at the start and the same three added in every session. 3c80506 sends PNG; the working tree was set to JPEG (Advanced Settings → Frame format). Three sessions per version, alternating; each interaction three times per session (`tools/benchmark/remote_session.ipynb`), 2026-12-24.
 
 ## cluster JupyterHub, office network, VS Code
 

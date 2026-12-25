@@ -1,6 +1,6 @@
 # Benchmark extensions: cell-table operations, scale, remote data
 
-**Status:** steps 1–5 built 2026-12-22; step 7 done: the local runs 2026-12-23 (with the selection-lookup fix they led to), the remote browser sessions 2026-12-24, and on 2026-12-25 the channel-count sweep, one very large image, the KB each cell-table operation sends to the browser (with the lasso and Gallery fixes they led to). Open: the headless `compare.py` run on the server, to split the ~1 s a widget change takes there, and a record of the server's hardware (CPU, RAM, storage type).
+**Status:** steps 1–5 built 2026-12-22; step 7 done: the local runs 2026-12-23 (with the selection-lookup fix they led to), the remote browser sessions 2026-12-24, and on 2026-12-25 the channel-count sweep, one very large image, the KB each cell-table operation sends to the browser (with the lasso and Gallery fixes they led to). Server hardware recorded and the headless runs on the server done, 2026-12-25 (2 × AMD EPYC 7763, 2 TB RAM, NFS v4 storage). Open: about 0.6 s of a remote widget change in the working tree that kernel time, transfer and decode do not account for (see the last update summary).
 
 ## Problem
 
@@ -219,7 +219,7 @@ python tools/run_test_suite.py --max-skips 0
 
 ## **Update Summary: step 7 — remote sessions from a browser (commit pending)**
 
-UELer and the M dataset on a shared cluster node, the browser in VS Code on Windows over the office network, three sessions per version, alternating (`dev_note/benchmarks/remote_vs_3c80506.md`). The working tree sent JPEG frames, 3c80506 PNG.
+UELer and the M dataset on a shared cluster node (2 × AMD EPYC 7763, 128 cores, 2 TB RAM, data on NFS v4 network storage), the browser in VS Code on Windows over the office network, three sessions per version, alternating (`dev_note/benchmarks/remote_vs_3c80506.md`). The working tree sent JPEG frames, 3c80506 PNG.
 
 ---
 
@@ -332,4 +332,36 @@ python -m unittest tests.test_benchmark_tools tests.test_cell_gallery tests.test
 python tools/run_test_suite.py --max-skips 0
 ```
 - ✅ All tests passed (1 926 on Python 3.10 and 3.12, none skipped)
+
+---
+
+## **Update Summary: step 7 — the headless runs on the server (commit pending)**
+
+The kernel side of the remote setup: `compare.py` for the render path and for the cell-table operations, run in a terminal on the cluster node of the browser sessions, against 3c80506. Results in `dev_note/benchmarks/server_render_S_vs_3c80506.md`, `server_cells_S_vs_3c80506.md` and `server_render_M952_vs_3c80506.md` (the browser sessions' dataset and canvas).
+
+---
+
+### **Actions Taken**
+- **Server recorded:**  
+  2 × AMD EPYC 7763 (128 cores, 256 threads), 2 TB RAM, data on NFS v4 network storage, Linux 6.1, Python 3.10; shared with other users' jobs. Added to `remote_vs_3c80506.md` and the remote update summary above.
+- **Datasets:**  
+  first 4 FOVs of 1024² px, 3 000 cells each, generated with **5 channels** (the README's quick-start line, used by mistake in place of `--preset S`), so comparisons with the developer machine are approximate; then the render path again on the browser sessions' own dataset (preset M) and canvas (952 px), which is what the split below rests on.
+- **Render path on the server** (pixel ratio 1, working tree sending JPEG, 3c80506 PNG):  
+  every operation but the sharp frame after a drag is faster, as on the developer machine: pan step 126 ms (3c80506: 313), zoomed pan 22 ms (272), rectangle zoom 27 ms (200), add a channel 105 ms (360), mask outlines 115 ms (254), first FOV visit 244 ms (410), FOV visited before 69 ms (287). The whole-view pan step is slower than on the developer machine (126 against 33 ms there, with twice the channels), consistent with the slower JPEG encoding the kernel-side timer reported on this node; zoomed-in steps, which send small frames, are as fast (22 ms).
+- **Cell-table operations on the server** (CSV, link 13.4 Mbit/s, 63 ms):  
+  lasso 156 ms (3c80506: 322), Gallery 20 tiles 173 ms (457), 100 tiles 785 ms (2 395), table load 116 ms (175), write-back 231 ms (235), opening the viewer with its plugins 972 ms (922), peak memory 443 MB (431). The KB to the browser match the developer machine's, as they should: they do not depend on the machine.
+- **Render path in the browser sessions' setup** (M, 952 px, JPEG):  
+  add a channel 134 ms (3c80506: 707), mask outlines 141 ms (446), first FOV visit 410 ms (978), FOV visited before 114 ms (535), pan step 82 ms (612), rectangle zoom 57 ms (383). The frames match the sessions: 190–195 KB per widget change here, 190.8 KB in the browser.
+- **Where the ~1 s of a remote widget change goes, and what is not explained.**  
+  The sessions' widget changes (three channels added, mask outlines, a first and a repeated FOV visit) need a median of about 134 ms in the kernel on this node. Transfer of the 191 KB frame takes about 0.18 s with the round trip, and the browser decodes it in 62 ms: about 0.37 s in all, against 0.98 s measured from input to frame on screen. For 3c80506 the same sum (about 0.62 s kernel, 0.58 s transfer, 47 ms decode) is about 1.24 s against 1.16 s measured, so the parts account for the whole there. A fixed cost of the path between browser and kernel (VS Code's Jupyter connection) would show in both versions; the ~0.6 s left over in the working tree is therefore specific to it in a live session, and is not located yet. Candidates, none checked: work the live viewer does on a widget change that the headless run does not (the kernel-side timer of single sessions reported about 300 ms of encoding per frame on this node, more than the headless run's whole 134 ms); widgets in the working tree that take two clicks less than 0.5 s apart, which the browser panel merges into one input timed from the first; or the frame being sent later than rendered. The sessions' kernel-side records, on the server, hold per-frame render and encode times and are the next thing to read.
+---
+
+### **Files Changed**
+- `dev_note/benchmarks/server_render_S_vs_3c80506.md`, `server_cells_S_vs_3c80506.md`, `server_render_M952_vs_3c80506.md` — new: the three reports (Markdown only; the server's mount path removed).
+- `dev_note/benchmarks/remote_vs_3c80506.md` — the server's hardware in the setup line.
+
+---
+
+### **Tests**
+- ✅ No code changed; the three runs completed with 3 runs per version.
 
