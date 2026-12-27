@@ -1,4 +1,11 @@
 ### v0.6.3-alpha3
+**Benchmark of a BioImage Archive study with a cold and a warm cache, for Binder**
+
+- `tools/benchmark/bia_run.py` times the viewer's interactions on the Binder demo study (`S-BIAD2557`) twice, each in a new process: with an empty cache, so every first read goes to the archive, and with the cache filled, so every read comes from local disk. It also times attaching the cell table and records the MB fetched. `--report` puts a Binder run and a local run side by side.
+- `tools/benchmark/binder_benchmark.ipynb` runs it on Binder, measures the link between the browser and the Binder kernel, and zips the results for download.
+- A pass that fails because the archive refuses the connection or cuts a transfer short is retried; a cold pass starts again from an empty cache, so a half-filled cache is never timed as cold. In a first local attempt the archive failed every cold pass for about 15 minutes, and a truncated download made the whole viewer open fail: UELer does not retry it.
+- `run.Session` takes a `viewer_factory`, so the headless harness can drive a viewer opened from the archive.
+
 **README links the user guide at the top**
 
 - A line under the title now links the documentation site (`https://hartmannlab.github.io/UELer/latest/`). Before, the first link to it came after the installation section, at the end of the usage instructions.

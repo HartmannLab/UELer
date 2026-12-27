@@ -407,5 +407,66 @@ class ImageSizeLadderTests(unittest.TestCase):
         self.assertEqual(scenarios, {"pan_full_view": {"latency_ms": 35.0}})
 
 
+class BiaColdWarmTests(unittest.TestCase):
+    def setUp(self):
+        self.bia = _load("bia_run")
+
+    def test_summary_adds_the_first_channel_and_the_cell_table(self):
+        scenarios = {"add_channel": [{"channels_after": 1, "latency_ms": 900.0}, {"channels_after": 2, "latency_ms": 60.0}, {"channels_after": 3, "latency_ms": 70.0}]}
+        ops = self.bia.summarise(scenarios, {"construct_ms": 5000.0, "first_frame_ms": 40.0}, 7000.0)
+        self.assertEqual(ops["add_first_ms"], 900.0)
+        self.assertEqual(ops["add_channel_ms"], 65.0)
+        self.assertEqual(ops["open_ms"], 5040.0)
+        self.assertEqual(ops["cell_table_ms"], 7000.0)
+
+    def _drive(self, outcomes, retries):
+        """Run the driver with each child pass replaced by the next entry of *outcomes*."""
+        import subprocess
+        from unittest import mock
+
+        calls = []
+        workspace_seen = []
+        real_run = subprocess.run
+
+        def fake_run(cmd, **kwargs):
+            if "--child-out" not in cmd:  # platform and git calls made while recording the environment
+                return real_run(cmd, **kwargs)
+            target = Path(cmd[cmd.index("--child-out") + 1])
+            name = cmd[cmd.index("--pass-name") + 1]
+            workspace = Path(cmd[cmd.index("--workspace") + 1])
+            workspace_seen.append((name, workspace.exists()))
+            calls.append(name)
+            ok = outcomes.pop(0)
+            if ok:
+                (workspace / "cache").mkdir(parents=True, exist_ok=True)
+                rec = {"pass": name, "image_px": [1024, 1024], "ops": {"open_ms": 5000.0 if name == "cold" else 400.0}, "cache_mb_before": 0.0, "cache_mb_after": 48.0 if name == "cold" else 0.0, "peak_rss_mb": 600.0}
+            else:
+                (workspace / "cache").mkdir(parents=True, exist_ok=True)  # a failed cold pass leaves part of the study cached
+                rec = {"pass": name, "error": "ConnectionError: refused"}
+            target.write_text(json.dumps(rec))
+            return subprocess.CompletedProcess(cmd, 0)
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(self.bia.subprocess, "run", fake_run):
+            args = SimpleNamespace(out=tmp, workspace=None, runs=1, repeats=1, shown=3, descriptor=None, source="S-X", setup="test", retries=retries, retry_wait_s=0)
+            result = self.bia.drive(args)
+            md = (Path(tmp) / "bia_run.md").read_text()
+        return result, md, calls, workspace_seen
+
+    def test_a_failed_cold_pass_is_retried_from_an_empty_cache(self):
+        result, md, calls, seen = self._drive([False, True, True], retries=2)
+        self.assertEqual(calls, ["cold", "cold", "warm"])
+        self.assertEqual([exists for name, exists in seen if name == "cold"], [False, False])
+        self.assertEqual(result["passes"]["cold"]["ops"]["open_ms"], 5000.0)
+        self.assertEqual(result["passes"]["cold"]["retried"], 1)
+        self.assertEqual(result["passes"]["warm"]["fetched_mb"], 0.0)
+        self.assertIn("| Open the viewer, to the first image | 5.00 s | 400 ms |", md)
+
+    def test_no_warm_pass_follows_a_cold_pass_that_failed(self):
+        result, md, calls, _seen = self._drive([False, False], retries=1)
+        self.assertEqual(calls, ["cold", "cold"])
+        self.assertEqual(result["passes"]["warm"]["runs_ok"], 0)
+        self.assertIn("skipped: the cold pass of this run failed", md)
+
+
 if __name__ == "__main__":
     unittest.main()

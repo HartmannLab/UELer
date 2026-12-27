@@ -172,6 +172,19 @@ python tools/benchmark/imgsize.py --root /tmp/ueler_bench/imgsize --out /tmp/uel
 
 `synth.py` builds images with an edge above 16384 px in tiles: each tile is computed with a margin wider than the cell radius and the blur, so the labels are those of the whole image and only the noise is drawn tile by tile. On a 12-core laptop with 18 GB of memory, generating the 32768 px step (3 FOVs, 10 channels) took about 45 minutes and 34 GB of disk; masks of that size are written as BigTIFF.
 
+## A BioImage Archive study, cold and warm: `bia_run.py`
+
+A study streamed from the BioImage Archive (the Binder demo, `script/run_ueler_binder.ipynb`) is fetched on first use: each FOV's channels and masks are range-read from the archive into the workspace cache and read from there afterwards. `bia_run.py` times `run.py`'s interactions on such a study twice, each pass in a new Python process: **cold**, with the workspace emptied first so every first read goes to the archive, and **warm**, on the filled cache so every read comes from local disk. It also times attaching the cell table and records how much was fetched into the cache. `--runs` cold/warm pairs (default 3) alternate; the report gives the median per pass.
+
+```bash
+python tools/benchmark/bia_run.py --out bia_local
+python tools/benchmark/bia_run.py --report bia_binder bia_local --out bia_compare
+```
+
+The default study and layout are the Binder demo's (`S-BIAD2557`); `--source` and `--descriptor` take another. The archive's file server refuses connections or drops a transfer at times: a failed pass is retried (`--retries`, `--retry-wait-s`), a cold pass from an empty workspace again, and a run whose cold pass fails for good gets no warm pass, since its cache would be only partly filled. Each pass's output goes to `raw/<pass>_<run>.log`.
+
+On Binder, open `binder_benchmark.ipynb` from the branch to measure (`https://mybinder.org/v2/gh/HartmannLab/UELer/<branch>?urlpath=%2Fdoc%2Ftree%2Ftools%2Fbenchmark%2Fbinder_benchmark.ipynb`). It runs `bia_run.py`, shows the table, measures the link between the browser and the Binder kernel with `remote_kit.LinkProbe`, and zips the results for download, since a Binder session's files are deleted when it ends.
+
 ## UELer on a remote server, from a browser
 
 The scripts above time the kernel. When UELer and its data run on a server (a cluster's JupyterHub, VS Code connected to a remote kernel) and the user works in a local browser, every frame also crosses the network and is decoded by the browser; that needs a real browser and a person at it. `remote_session.ipynb` walks through one measured session, using `remote_kit.py`:

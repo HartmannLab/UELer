@@ -487,3 +487,42 @@ Working tree, kernel ms (3c80506 in brackets):
 python -m unittest tests.test_benchmark_tools
 python tools/run_test_suite.py --max-skips 0
 ```
+
+
+## **Update Summary: a BioImage Archive study, cold and warm cache, on Binder and locally (commit pending)**
+
+The benchmarks so far read synthetic data from local disk. The Binder demo streams a BioImage Archive study instead, and there the cost a user notices is the first read of each FOV, which goes over the network; once the data are cached, interaction should cost what it costs locally. Nothing measured that.
+
+---
+
+### **Actions Taken**
+- **`bia_run.py`:**  
+  times `run.py`'s scenarios on a study opened with `run_viewer_bia`, in a cold pass (workspace emptied first) and a warm pass (a new process on the filled cache), alternating over `--runs` pairs, plus attaching the cell table and the MB fetched into the cache. A process per pass, so nothing is kept in memory between passes and *warm* means the disk cache only. `--report` puts several result folders side by side, for Binder against a local machine.
+- **Failures of the archive are handled, not hidden:**  
+  `ftp.ebi.ac.uk` refuses connections and drops transfers at times. A failed pass is retried after a pause; a cold pass starts again from an empty workspace, so a half-filled cache is never timed as cold; a run whose cold pass fails for good gets no warm pass. Failures are listed in the report.
+- **`binder_benchmark.ipynb`:**  
+  runs `bia_run.py` on Binder, shows the table, measures the browser–kernel link with `remote_kit.LinkProbe` and zips the results for download.
+- **`run.Session(viewer_factory=...)`:**  
+  the harness takes a callable that builds the viewer, so it can drive a BIA viewer as well as a local folder.
+
+---
+
+### **First local attempt (2026-12-27)**
+No complete result. In one attempt the cold pass broke off and the following warm pass fetched the remaining 48 MB; its interactions on cached data took 36–67 ms (pan, zoom, adding a channel, mask outlines), opening the viewer and a first FOV visit about 6.5 s each and attaching the cell table 7.3 s, which may still include network time. In the next run all eight cold attempts failed within about 15 minutes: five refused or dropped connections, three transfers cut off part-way (for example 1.9 of 5.2 MB). UELer does not retry a truncated download, so the whole open fails; that is a robustness question for the BIA loader, separate from this benchmark.
+
+---
+
+### **Files Changed**
+- `tools/benchmark/bia_run.py` — new.
+- `tools/benchmark/binder_benchmark.ipynb` — new.
+- `tools/benchmark/run.py` — `Session(viewer_factory=...)`.
+- `tests/test_benchmark_tools.py` — the summary adds the first channel and the cell table; a failed cold pass is retried from an empty cache; no warm pass after a cold pass that failed.
+- `tools/benchmark/README.md` — the new section.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_benchmark_tools
+python tools/run_test_suite.py --max-skips 0
+```

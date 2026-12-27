@@ -118,7 +118,9 @@ class Browser:
 
 
 class Session:
-    def __init__(self, data, masks=None, settings=None, interactive=True, dpr=1.0, canvas_px=None):
+    def __init__(self, data, masks=None, settings=None, interactive=True, dpr=1.0, canvas_px=None, viewer_factory=None):
+        """*viewer_factory*, when given, builds the viewer instead of ``run_viewer(data, ...)``
+        (it must not display it); ``bia_run.py`` passes ``run_viewer_bia`` this way."""
         import matplotlib
 
         # ``%matplotlib widget`` turns interactive mode on; it decides whether
@@ -142,7 +144,10 @@ class Session:
         st.wrap(backend_agg.FigureCanvasAgg, "draw", "agg_draw")
 
         t = time.perf_counter()
-        self.viewer = v = run_viewer(data, masks_folder=masks, settings_path=settings, auto_display=False)
+        if viewer_factory is not None:
+            self.viewer = v = viewer_factory()
+        else:
+            self.viewer = v = run_viewer(data, masks_folder=masks, settings_path=settings, auto_display=False)
         self.construct_ms = (time.perf_counter() - t) * 1000
         v._widget_displayed = True  # display_ui() would set this
 
