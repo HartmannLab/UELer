@@ -2,6 +2,7 @@
 **README links the user guide at the top**
 
 - A line under the title now links the documentation site (`https://hartmannlab.github.io/UELer/latest/`). Before, the first link to it came after the installation section, at the end of the usage instructions.
+- `script/run_ueler.ipynb` and `script/run_ueler_binder.ipynb` still expanded the name as "Usability Enhanced Linked Viewer" with "spatial proteomics data"; their opening cells now use the README's description, "Unified Exploratory Linked Viewer: a Jupyter-based framework for interactive exploration of multiplexed imaging datasets".
 
 **Image-size benchmark: the first pan step and the pan with mask outlines**
 
