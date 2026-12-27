@@ -1,4 +1,10 @@
 ### v0.6.3-alpha3
+**Image-size benchmark: the first pan step and the pan with mask outlines**
+
+- The image-size report gave each pan's median step only, which hid two costs. **First step:** on a large image the first pan of a FOV builds the coarse preview the later steps reuse; with the working tree it takes 0.44 s at 8192² with 3 channels shown (1.3 s with all 10), 1.8 s and 6.4 s at 16384², 6.8 s at 32768² (3c80506: no one-off, every step 0.64–7.5 s). The later steps stay at 35–40 ms. **Mask outlines shown:** each step grows with the image, 47–51 ms at 2048², 0.31–0.32 s at 8192², 1.1–1.3 s at 16384², 4.8 s at 32768² (0.38–0.75 s, 1.1–2.3 s, 3.8–9.0 s, 13.8 s), so the pan step is constant in image size only without outlines.
+- `run.py` records each drag's first step (`first_latency_ms`; `median_record` keeps that of the first repeat); `imgsize.py` reports it and the pan with outlines, and `--report-only` rebuilds a report from the raw runs. `dev_note/benchmarks/imgsize_vs_3c80506` rebuilt from the same runs.
+- Tests: `tests/test_benchmark_tools.py`. Details in `dev_note/issue_tracking/benchmark_extensions.md`.
+
 **Benchmarks: how large an image, at 10 channels**
 
 - **`imgsize.py`** steps the image edge from 2048 to 32768 px (whole-slide size) at 10 channels, 3 FOVs and a fixed cell density, for the older commit and the working tree, with 3 channels shown and with all shown, under a memory cap and time limit; a step is *too slow* when any interactive operation takes over 10 s. Each pan is reported as one step, the release to the sharp image, and the whole pan. `run.py --progress` keeps the scenarios a stopped run finished; `synth.py` builds images above 16384 px in tiles (labels identical to the untiled ones).

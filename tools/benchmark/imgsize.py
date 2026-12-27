@@ -43,9 +43,12 @@ CELLS_PER_MPX = 192000 / (8192 * 8192 / 1e6)
 OPERATIONS = [
     ("open_ms", "Open the viewer, to the first image"),
     ("add_channel_ms", "Add a channel"),
+    ("pan_first_ms", "Pan, first step"),
     ("pan_step_ms", "Pan, one step"),
     ("pan_release_ms", "Pan, release to sharp image"),
     ("pan_total_ms", "Pan, 10 steps, press to sharp image"),
+    ("pan_masks_step_ms", "Pan with mask outlines, one step"),
+    ("pan_masks_total_ms", "Pan with mask outlines, 10 steps, press to sharp image"),
     ("zoom_ms", "Zoom to a rectangle"),
     ("fov_first_ms", "Switch FOV, first visit"),
     ("fov_again_ms", "Switch FOV, visited before"),
@@ -53,7 +56,7 @@ OPERATIONS = [
 ]
 
 #: Operations a user waits on; one over --slow-s makes the run too slow.
-INTERACTIVE = ("open_ms", "add_channel_ms", "pan_step_ms", "pan_release_ms", "zoom_ms", "fov_first_ms", "fov_again_ms", "mask_on_ms")
+INTERACTIVE = ("open_ms", "add_channel_ms", "pan_first_ms", "pan_step_ms", "pan_release_ms", "pan_masks_step_ms", "zoom_ms", "fov_first_ms", "fov_again_ms", "mask_on_ms")
 
 
 def cells_per_fov(size):
@@ -86,14 +89,19 @@ def summarise(scenarios, opened):
         out["add_channel_ms"] = round(statistics.median(a["latency_ms"] for a in adds), 1)
     pan = scenarios.get("pan_full_view")
     if pan:
+        out["pan_first_ms"] = pan.get("first_latency_ms")
         out["pan_step_ms"] = pan.get("latency_ms")
         out["pan_release_ms"] = pan.get("release_latency_ms")
         out["pan_total_ms"] = pan.get("wall_ms")
+    pan = scenarios.get("pan_full_view_with_masks")
+    if pan:
+        out["pan_masks_step_ms"] = pan.get("latency_ms")
+        out["pan_masks_total_ms"] = pan.get("wall_ms")
     for key, name in (("zoom_ms", "zoom_rectangle"), ("fov_first_ms", "fov_switch_cold"), ("fov_again_ms", "fov_switch_warm"), ("mask_on_ms", "mask_overlay_on")):
         r = scenarios.get(name)
         if r:
             out[key] = r.get("latency_ms")
-    return out
+    return {k: v for k, v in out.items() if v is not None}
 
 
 def read_progress(path):
@@ -106,6 +114,51 @@ def read_progress(path):
             else:
                 scenarios[ev["step"]] = ev["record"]
     return scenarios, opened
+
+
+def read_run(raw, tag):
+    """The scenarios and opening record of one finished or stopped run.
+
+    The full ``run.py`` output keeps each input's latency, so the summary is
+    taken again from it (a report made by an older version of this script can
+    be rebuilt with new columns); a stopped run has only its progress lines.
+    """
+    out = raw / f"{tag}.json"
+    if out.exists():
+        import run
+
+        full = json.loads(out.read_text())
+        scenarios = full.get("scenarios", {})
+        for rec in scenarios.values():
+            for r in rec if isinstance(rec, list) else [rec]:
+                if isinstance(r, dict) and r.get("inputs"):
+                    run.summarise_latency(r)
+        return scenarios, {k: full[k] for k in ("construct_ms", "first_frame_ms") if k in full} or None
+    return read_progress(raw / f"{tag}.progress.jsonl")
+
+
+def rebuild(out, slow_s):
+    """Recompute the operations of an earlier ladder from its raw runs; outcomes and memory stay."""
+    out = Path(out)
+    result = json.loads((out / "imgsize.json").read_text())
+    for step in result["steps"]:
+        for key, rec in step["runs"].items():
+            side, shown = key.split("_shown")
+            runs = []
+            for i in range(rec["runs"]):
+                scenarios, opened = read_run(out / "raw", f"size{step['size']}_shown{shown}_{side}_{i}")
+                runs.append({"outcome": "ok", "peak_rss_mb": rec["peak_rss_mb"], "ops": summarise(scenarios, opened)})
+            rec["ops"] = median_runs(runs)["ops"]
+            slow = [k for k in INTERACTIVE if (rec["ops"].get(k) or 0) > slow_s * 1000]
+            rec.pop("too_slow", None)
+            if slow:
+                rec["too_slow"] = slow
+            if rec["outcome"] in ("ok", "too slow"):
+                rec["outcome"] = "too slow" if slow else "ok"
+    (out / "imgsize.json").write_text(json.dumps(result, indent=2))
+    md = to_markdown(result)
+    (out / "imgsize.md").write_text(md)
+    return md
 
 
 def run_one(side, data, shown, src, commit, raw, tag, a):
@@ -210,7 +263,11 @@ def main(argv=None):
     p.add_argument("--timeout-s", type=float, default=1800.0, help="stop a run after this long (default 30 min)")
     p.add_argument("--slow-s", type=float, default=10.0, help="an interactive operation over this marks the run too slow (default 10 s)")
     p.add_argument("--poll-s", type=float, default=0.2)
+    p.add_argument("--report-only", action="store_true", help="run nothing: rebuild imgsize.json and imgsize.md in --out from its raw runs")
     a = p.parse_args(argv)
+    if a.report_only:
+        print(rebuild(a.out, a.slow_s))
+        return
 
     out = Path(a.out)
     raw = out / "raw"

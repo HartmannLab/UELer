@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 import tempfile
 import unittest
@@ -338,6 +339,50 @@ class ImageSizeLadderTests(unittest.TestCase):
         }
         ops = self.imgsize.summarise(scenarios, {"construct_ms": 1000.0, "first_frame_ms": 50.0})
         self.assertEqual(ops, {"open_ms": 1050.0, "add_channel_ms": 85.0, "pan_step_ms": 35.0, "pan_release_ms": 57.0, "pan_total_ms": 412.0, "fov_first_ms": 190.0})
+
+    def test_summary_takes_the_first_step_and_the_pan_with_masks(self):
+        scenarios = {
+            "pan_full_view": {"first_latency_ms": 1300.0, "latency_ms": 38.0, "release_latency_ms": 60.0, "wall_ms": 1700.0},
+            "pan_full_view_with_masks": {"first_latency_ms": 330.0, "latency_ms": 308.0, "wall_ms": 3500.0},
+        }
+        ops = self.imgsize.summarise(scenarios, None)
+        self.assertEqual(ops["pan_first_ms"], 1300.0)
+        self.assertEqual(ops["pan_masks_step_ms"], 308.0)
+        self.assertEqual(ops["pan_masks_total_ms"], 3500.0)
+
+    def test_first_step_is_kept_beside_the_median_step(self):
+        run = _load("run")
+
+        def pan(first):
+            steps = [{"kind": "motion_notify", "latency_ms": v, "frames": 1, "frames_until_correct": 1, "kb_until_correct": 5} for v in (first, 38, 39, 40)]
+            rec = {"inputs": [{"kind": "button_press", "latency_ms": 0, "frames": 0, "frames_until_correct": 0, "kb_until_correct": 0}] + steps
+                   + [{"kind": "button_release", "latency_ms": 60, "frames": 1, "frames_until_correct": 1, "kb_until_correct": 50}], "wall_ms": first + 177.0}
+            run.summarise_latency(rec)
+            return rec
+
+        first, again = pan(1300), pan(41)
+        self.assertEqual(first["first_latency_ms"], 1300)
+        self.assertEqual(first["latency_ms"], 39.5)
+        self.assertEqual(run.median_record([first, again])["first_latency_ms"], 1300)
+
+    def test_report_is_rebuilt_from_the_raw_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "raw").mkdir()
+            inputs = [{"kind": "motion_notify", "latency_ms": v, "frames": 1, "frames_until_correct": 1, "kb_until_correct": 5} for v in (900, 40, 40)]
+            inputs.append({"kind": "button_release", "latency_ms": 55, "frames": 1, "frames_until_correct": 1, "kb_until_correct": 50})
+            full = {"construct_ms": 1000.0, "first_frame_ms": 50.0, "scenarios": {"pan_full_view": {"inputs": inputs, "wall_ms": 1035.0, "latency_ms": 40.0}}}
+            (out / "raw" / "size256_shown3_after_0.json").write_text(json.dumps(full))
+            result = {"before": {"ref": "abc"}, "environment": {}, "settings": {"fovs": 3, "channels": 10, "mem_cap_gb": 12, "timeout_s": 60, "slow_s": 10, "repeats": 1, "shown": [3]},
+                      "steps": [{"size": 256, "runs": {"after_shown3": {"outcome": "ok", "runs": 1, "peak_rss_mb": 500.0, "ops": {"pan_step_ms": 40.0}}}}]}
+            (out / "imgsize.json").write_text(json.dumps(result))
+            md = self.imgsize.rebuild(out, 0.5)
+            rec = json.loads((out / "imgsize.json").read_text())["steps"][0]["runs"]["after_shown3"]
+        self.assertEqual(rec["ops"]["pan_first_ms"], 900)
+        self.assertEqual(rec["ops"]["open_ms"], 1050.0)
+        self.assertEqual(rec["outcome"], "too slow")
+        self.assertEqual(rec["too_slow"], ["open_ms", "pan_first_ms"])
+        self.assertIn("Pan, first step", md)
 
     def test_a_stopped_run_stands_for_its_step(self):
         runs = [

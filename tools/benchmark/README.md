@@ -162,11 +162,13 @@ The default ladder is 125, 250, 500, 1 000 and 2 000 FOVs at 2 000 cells each (2
 
 `imgsize.py` is the same idea along the other axis: it steps the image edge up at a fixed channel count, by default 2048, 4096, 8192, 16384 and 32768 px (the last a whole-slide size, 2 GB per channel), 10 channels, 3 FOVs per step and the cell density of the 8192 px large-image dataset. It runs `run.py` on each step for the older commit and the working tree, interleaved, once with 3 channels shown and once with all shown (`--shown 3 0`), under `scale.py`'s memory cap and time limit. `run.py --progress` writes each scenario as it finishes, so a run stopped at the cap keeps what it measured.
 
-Per step it reports opening the viewer (to the first image), adding a channel, one pan step, the release to the sharp image, the whole pan (10 steps, press to the sharp image after the release), zooming, switching FOV and showing mask outlines, with peak memory. A run with an interactive operation over `--slow-s` is *too slow*; a version stopped or too slow at one size is not run on larger sizes of the same `--shown` series, so the last size it finished within the limits is the largest it handles. Three runs per step up to 8192 px and one from 16384 px on (`--runs`, `--runs-from`).
+Per step it reports opening the viewer (to the first image), adding a channel, the first pan step and the median step, the release to the sharp image, the whole pan (10 steps, press to the sharp image after the release), the same pan with mask outlines shown, zooming, switching FOV and showing mask outlines, with peak memory. A run with an interactive operation over `--slow-s` is *too slow*; a version stopped or too slow at one size is not run on larger sizes of the same `--shown` series, so the last size it finished within the limits is the largest it handles. Three runs per step up to 8192 px and one from 16384 px on (`--runs`, `--runs-from`). The first step is listed apart because it can cost far more than the others: on a large image the first pan of a FOV builds the coarse preview the later steps reuse.
 
 ```bash
 python tools/benchmark/imgsize.py --root /tmp/ueler_bench/imgsize --out /tmp/ueler_bench/imgsize_out
 ```
+
+`--report-only` runs nothing and rebuilds `imgsize.json` and `imgsize.md` in `--out` from the raw runs, taking each operation again from the inputs' latencies; outcomes and peak memory stay as recorded.
 
 `synth.py` builds images with an edge above 16384 px in tiles: each tile is computed with a margin wider than the cell radius and the blur, so the labels are those of the whole image and only the noise is drawn tile by tile. On a 12-core laptop with 18 GB of memory, generating the 32768 px step (3 FOVs, 10 channels) took about 45 minutes and 34 GB of disk; masks of that size are written as BigTIFF.
 

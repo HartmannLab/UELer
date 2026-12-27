@@ -446,3 +446,44 @@ Laptop (12 CPUs, 18 GB), kernel ms, median of 3 runs up to 8192 px and 1 run per
 python -m unittest tests.test_benchmark_tools
 python tools/run_test_suite.py --max-skips 0
 ```
+
+## **Update Summary: the image-size report — the first pan step and the pan with mask outlines (commit pending)**
+
+The previous summary reported a pan step of 35–40 ms "at every size". That was the median of the 10 steps of a pan without mask outlines. The per-input latencies in the raw runs show two costs the median hid, so the statement holds only for the later steps of a pan without outlines.
+
+---
+
+### **Actions Taken**
+- **First step recorded:**  
+  `summarise_latency` stores the latency of the first input it summarises as `first_latency_ms`; `median_record` keeps that of the first repeat, since only the first pan of a FOV pays the one-off. `imgsize.py` reports it as *Pan, first step* and counts it as interactive for the 10 s rule.
+- **Pan with mask outlines:**  
+  `imgsize.py` reports `pan_full_view_with_masks` (one step, whole pan), which `run.py` already measured.
+- **`--report-only`:**  
+  rebuilds `imgsize.json` and `imgsize.md` from the raw runs (the full `run.py` output, else the progress lines), recomputing each operation from the inputs' latencies and keeping outcomes and peak memory. The report in `dev_note/benchmarks/` was rebuilt this way, without new runs.
+
+---
+
+### **Results**
+Working tree, kernel ms (3c80506 in brackets):
+
+- **First step of the first whole-FOV pan:** 38–41 ms up to 4096²; 443 at 8192² with 3 channels shown and 1 278 with all 10; 1 770 and 6 441 at 16384²; 6 781 at 32768² with 3 shown. The original had no one-off: every step cost 0.29–7.5 s. The later steps stay at 35–40 ms at every size, so the whole pan stays far shorter.
+- **Pan with mask outlines, one step:** 47–51 at 2048², 93–96 at 4096², 308–322 at 8192², 1 119–1 322 at 16384², 4 759 at 32768² (384–745, 522–1 014, 1 119–2 325, 3 753–8 989, 13 776). The outlines appear to be drawn at full resolution on each preview step; that the preview path should draw them on the coarse image is a lead, not verified.
+- **Zoom to a rectangle** grows too: 308 ms at 8192² with 3 shown, 1 172 with all 10, 1 110 and 4 670 at 16384². This was already in the table.
+- No outcome changed under the 10 s rule except that 3c80506's pan with outlines at 32768² now also counts as too slow (13.8 s); that step was already too slow.
+
+---
+
+### **Files Changed**
+- `tools/benchmark/run.py` — `first_latency_ms` in `summarise_latency` and `median_record`.
+- `tools/benchmark/imgsize.py` — first step and pan-with-outlines columns, `read_run`, `rebuild`, `--report-only`; `summarise` drops missing values.
+- `tests/test_benchmark_tools.py` — the summary takes the first step and the pan with masks; the first step kept beside the median; the report rebuilt from raw runs.
+- `tools/benchmark/README.md` — the new columns and `--report-only`.
+- `dev_note/benchmarks/imgsize_vs_3c80506.md`, `.json` — rebuilt.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_benchmark_tools
+python tools/run_test_suite.py --max-skips 0
+```

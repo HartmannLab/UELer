@@ -417,6 +417,9 @@ def summarise_latency(record):
     widget = [i for i in inputs if i["kind"] == "widget"]
     target = widget or (release if not any(i["frames"] for i in steps) else steps)
     record["latency_ms"] = _median(i["latency_ms"] for i in target)
+    # The first step can cost far more than the median: on a large image the
+    # first pan of a FOV builds the coarse preview the later steps reuse.
+    record["first_latency_ms"] = target[0]["latency_ms"] if target else None
     record["frames_until_correct"] = _median(i["frames_until_correct"] for i in target)
     record["kb_until_correct"] = _median(i["kb_until_correct"] for i in target)
     # A pan that previews coarse frames while dragging sends one more, sharp
@@ -432,6 +435,9 @@ def median_record(records):
         if key in out:
             values = [r[key] for r in records if r.get(key) is not None]
             out[key] = round(statistics.median(values), 2) if values else None
+    # Only the first repeat can pay a one-off cost on its first step.
+    if "first_latency_ms" in records[0]:
+        out["first_latency_ms"] = records[0]["first_latency_ms"]
     out["repeats"] = len(records)
     return out
 
