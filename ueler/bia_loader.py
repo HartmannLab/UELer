@@ -168,10 +168,18 @@ def _urljoin(base: str, *parts: str) -> str:
     return url
 
 
+#: Options for fsspec's HTTP filesystem. ``trust_env`` makes aiohttp use the
+#: proxy named in ``HTTPS_PROXY`` / ``HTTP_PROXY`` (and skip it for ``NO_PROXY``),
+#: as ``requests`` and ``urllib`` already do. Without it, a host that reaches
+#: the internet only through a proxy (some mybinder.org members, many clusters)
+#: fails on every image read while the ``requests`` calls succeed.
+HTTP_STORAGE_OPTIONS = {"client_kwargs": {"trust_env": True}}
+
+
 def _open_remote(url: str):
     """Return a seekable file-like object backed by HTTP byte-range requests."""
     fsspec = _ensure_fsspec()
-    return fsspec.open(url, mode="rb").open()
+    return fsspec.open(url, mode="rb", **HTTP_STORAGE_OPTIONS).open()
 
 
 def _remote_size(url: str) -> Optional[int]:

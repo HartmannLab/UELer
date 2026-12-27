@@ -1,4 +1,11 @@
 ### v0.6.3-alpha3
+**BioImage Archive reads use the proxy named in the environment**
+
+- On a mybinder.org session that reaches the internet only through a proxy (`HTTPS_PROXY=http://squid:3128`), opening the Binder demo study failed on its first image with `Cannot connect to host ftp.ebi.ac.uk:443`, every time, while `urllib` and `requests` reached the same server. fsspec's HTTP filesystem (aiohttp) ignores the proxy variables unless `trust_env` is set; measured in that session, 0 of 5 reads succeeded without it and 4 of 5 with it.
+- `ueler/bia_loader.py`: `_open_remote`, the byte-range opener for images, masks and FOV zips, passes `HTTP_STORAGE_OPTIONS` (`client_kwargs={"trust_env": True}`). `ueler/cell_table_source.py`: `open_parquet_source` sets `trust_env` for http(s) URLs unless the caller's `storage_options` say otherwise. The `requests` calls already used the proxy.
+- `tests/test_http_proxy.py` runs a local forwarding proxy and checks that both readers send their requests through it, and that a caller can still turn it off; without the fix both readers connect directly and the two tests fail.
+- Even through the proxy one read in five failed in that session, and nothing in the loader retries a failed connection, so a Binder session behind a proxy can still stop on the first FOV. Retrying is not part of this change.
+
 **Benchmark of a BioImage Archive study with a cold and a warm cache, for Binder**
 
 - `tools/benchmark/bia_run.py` times the viewer's interactions on the Binder demo study (`S-BIAD2557`) twice, each in a new process: with an empty cache, so every first read goes to the archive, and with the cache filled, so every read comes from local disk. It also times attaching the cell table and records the MB fetched. `--report` puts a Binder run and a local run side by side.

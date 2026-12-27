@@ -377,7 +377,14 @@ def open_parquet_source(path_or_url, *, storage_options: Optional[Mapping] = Non
 
     import fsspec
 
-    fs, _, paths = fsspec.get_fs_token_paths(target, storage_options=dict(storage_options or {}))
+    options = dict(storage_options or {})
+    if target.split("://", 1)[0].lower() in ("http", "https"):
+        # Use the proxy named in the environment, as requests does; options the
+        # caller passed win over this default.
+        client_kwargs = dict(options.get("client_kwargs") or {})
+        client_kwargs.setdefault("trust_env", True)
+        options["client_kwargs"] = client_kwargs
+    fs, _, paths = fsspec.get_fs_token_paths(target, storage_options=options)
     return ParquetSource(target, fs=fs, path=paths[0])
 
 

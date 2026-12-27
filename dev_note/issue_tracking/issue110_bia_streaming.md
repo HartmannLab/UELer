@@ -250,3 +250,34 @@ python tools/run_test_suite.py --max-skips 0
 * Live check against `S-BIAD2557` in an empty workspace: before, `mask_key` stayed `whole_cell`, gallery tiles were identical with and without the overlay in both colour modes, and the hovered row held only `cell_id` / `fov` / coordinates; after, `mask_key` is `cleaned_mask`, the tiles carry the outlines, and the row carries `mFoxP3` and `lineage_level1`.
 
 **A trap worth recording:** the `ueler` micromamba environment has a non-editable install of `ueler` 0.5.1a3 in `site-packages`, so a script or notebook run from anywhere but the repo root (including `script/*.ipynb`) imports that copy, not the working tree. Reproductions must set `PYTHONPATH` to the repo, or the environment needs `pip install -e .`.
+
+
+## **Update Summary: reads through a proxy named in the environment (commit pending)**
+
+On some mybinder.org sessions the study's index loaded but the first image never did: `Cannot connect to host ftp.ebi.ac.uk:443 ssl:default [Connect call failed]`, on every attempt, for minutes, while a `urllib` request to the same file succeeded every time. The session's environment set `HTTPS_PROXY=http://squid:3128` (and `HTTP_PROXY`, `NO_PROXY=localhost,127.0.0.1,hub`): outbound traffic has to go through that proxy. `requests` and `urllib` read these variables by default; aiohttp, which fsspec's HTTP filesystem uses for the byte-range reads, does not unless the session is created with `trust_env=True`. Measured in that session with `fsspec.filesystem("http")`: 0 of 5 reads without it, 4 of 5 with it.
+
+---
+
+### **Actions Taken**
+- **`HTTP_STORAGE_OPTIONS` in `bia_loader.py`:**  
+  `{"client_kwargs": {"trust_env": True}}`, passed by `_open_remote`, which every streamed image, mask and FOV-zip read goes through.
+- **`open_parquet_source`:**  
+  sets `client_kwargs["trust_env"] = True` for http(s) URLs, under the caller's `storage_options`, so a caller can still pass `trust_env=False`.
+- **Ruled out:** setting the proxy explicitly (`client_kwargs={"proxy": ...}`), which would have to reimplement `NO_PROXY`; aiohttp's `trust_env` already applies the same rules as `requests`.
+- **Not done:** retries. Through the proxy one read in five still failed in that session, and one failed read stops the viewer's open (the same happens without a proxy when `ftp.ebi.ac.uk` refuses connections, as it did twice for 10–15 minutes on 2026-12-27). Retrying with a pause in `_open_remote` and the zip-member download would cover both; it needs its own decision on how long a user waits before the error is shown.
+
+---
+
+### **Files Changed**
+- `ueler/bia_loader.py` — `HTTP_STORAGE_OPTIONS`; `_open_remote` passes it.
+- `ueler/cell_table_source.py` — `open_parquet_source` trusts the environment for http(s) URLs.
+- `tests/test_http_proxy.py` — a local forwarding proxy; both readers go through it; `trust_env=False` from the caller still connects directly.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_http_proxy
+python tools/run_test_suite.py --max-skips 0
+```
+- ✅ 1950 tests on Python 3.10 (34 more need a newer Python, not counted) and on Python 3.12, none skipped.
