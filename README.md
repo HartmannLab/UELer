@@ -1,6 +1,8 @@
 # UELer
 Unified Exploratory Linked Viewer: a Jupyter-based framework for interactive exploration of multiplexed imaging datasets.
 
+📖 **[User guide and documentation](https://hartmannlab.github.io/UELer/latest/)**: installation, tutorials and the full reference.
+
 ## Try it on Binder
 You can try UELer without installation on [Binder](https://mybinder.org/). Both demos stream a public study from the BioImage Archive:
 

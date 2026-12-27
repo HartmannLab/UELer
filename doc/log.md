@@ -1,4 +1,8 @@
 ### v0.6.3-alpha3
+**README links the user guide at the top**
+
+- A line under the title now links the documentation site (`https://hartmannlab.github.io/UELer/latest/`). Before, the first link to it came after the installation section, at the end of the usage instructions.
+
 **Image-size benchmark: the first pan step and the pan with mask outlines**
 
 - The image-size report gave each pan's median step only, which hid two costs. **First step:** on a large image the first pan of a FOV builds the coarse preview the later steps reuse; with the working tree it takes 0.44 s at 8192² with 3 channels shown (1.3 s with all 10), 1.8 s and 6.4 s at 16384², 6.8 s at 32768² (3c80506: no one-off, every step 0.64–7.5 s). The later steps stay at 35–40 ms. **Mask outlines shown:** each step grows with the image, 47–51 ms at 2048², 0.31–0.32 s at 8192², 1.1–1.3 s at 16384², 4.8 s at 32768² (0.38–0.75 s, 1.1–2.3 s, 3.8–9.0 s, 13.8 s), so the pan step is constant in image size only without outlines.
