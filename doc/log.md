@@ -1,4 +1,10 @@
 ### v0.6.3-alpha3
+**Benchmarks: how large an image, at 10 channels**
+
+- **`imgsize.py`** steps the image edge from 2048 to 32768 px (whole-slide size) at 10 channels, 3 FOVs and a fixed cell density, for the older commit and the working tree, with 3 channels shown and with all shown, under a memory cap and time limit; a step is *too slow* when any interactive operation takes over 10 s. Each pan is reported as one step, the release to the sharp image, and the whole pan. `run.py --progress` keeps the scenarios a stopped run finished; `synth.py` builds images above 16384 px in tiles (labels identical to the untiled ones).
+- **Results** (laptop, against 3c80506): a pan step takes 35–40 ms at every size up to 32768² (0.29–7.5 s); a whole pan of 10 steps 0.43–0.85 s up to 8192² with 3 channels shown, 2.2 s at 16384² (2.9–6.7 s, 21.7 s). The limit is the first visit of a FOV, which reads each channel shown in full: 22 s at 16384² with all 10 shown (32 s) and 29 s at 32768² with 3 shown (29 s). Largest image within the rule: 16384² with 3 channels shown, 8192² with all 10.
+- Tests: `tests/test_benchmark_tools.py`. Results in `dev_note/benchmarks/imgsize_vs_3c80506`; details in `dev_note/issue_tracking/benchmark_extensions.md`.
+
 **Adding a channel creates only that channel's controls**
 
 - Adding a channel rebuilt the whole channel-controls panel: new rows, labels, layouts and styles for every channel shown, 65 widget models for the 4th channel and 93 for the 6th (3c80506 alike). The browser builds each one before it asks for the next frame of the image, so in a remote browser a channel add waited 0.5–0.9 s on top of rendering, as the kernel-side records of the remote sessions showed: this is the ~0.6 s of a remote widget change that the benchmark entry below could not yet place. Rows, layouts and styles are now built once per channel and mask and reused: a new channel creates 19 widget models whatever the number already shown, and a channel shown again, a reorder or a FOV switch create none. Slider ranges still follow the channel's statistics; colour dropdowns are re-laid out only when the colour list changes.

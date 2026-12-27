@@ -1,0 +1,463 @@
+{
+  "before": {
+    "ref": "3c80506",
+    "commit": "3c80506"
+  },
+  "settings": {
+    "before": "3c80506",
+    "sizes": [
+      2048,
+      4096,
+      8192,
+      16384,
+      32768
+    ],
+    "channels": 10,
+    "fovs": 3,
+    "shown": [
+      3,
+      0
+    ],
+    "runs": 3,
+    "runs_from": 16384,
+    "repeats": 1,
+    "dpr": 1.0,
+    "mem_cap_gb": 12.0,
+    "timeout_s": 1800.0,
+    "slow_s": 10.0,
+    "poll_s": 0.2
+  },
+  "environment": {
+    "platform": "macOS-26.7.3-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "cpu_count": 12,
+    "ram_gb": 18.0,
+    "python": "3.10.20",
+    "packages": {
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "pyarrow": "25.0.1",
+      "dask": "2026.7.1",
+      "matplotlib": "3.10.9",
+      "ipympl": "0.10.0",
+      "ipywidgets": "8.1.8",
+      "tifffile": "2025.5.10",
+      "anndata": "0.11.4"
+    },
+    "ueler_commit": "06ca1ac",
+    "ueler_dirty": false,
+    "ueler_src": "external",
+    "data_storage": {
+      "mountpoint": "/",
+      "fstype": "apfs"
+    }
+  },
+  "steps": [
+    {
+      "size": 2048,
+      "dataset": {
+        "n_fovs": 3,
+        "size": 2048,
+        "n_channels": 10,
+        "cells_per_fov": 12000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 36000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 10.73
+      },
+      "runs": {
+        "before_shown3": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 931.5,
+          "ops": {
+            "open_ms": 1572.0,
+            "add_channel_ms": 404.6,
+            "pan_step_ms": 287.7,
+            "pan_release_ms": 42.6,
+            "pan_total_ms": 2920.3,
+            "zoom_ms": 127.2,
+            "fov_first_ms": 354.1,
+            "fov_again_ms": 257.4,
+            "mask_on_ms": 352.4
+          }
+        },
+        "after_shown3": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 810.9,
+          "ops": {
+            "open_ms": 1235.2,
+            "add_channel_ms": 94.4,
+            "pan_step_ms": 35.7,
+            "pan_release_ms": 50.9,
+            "pan_total_ms": 427.3,
+            "zoom_ms": 48.2,
+            "fov_first_ms": 170.9,
+            "fov_again_ms": 53.6,
+            "mask_on_ms": 88.1
+          }
+        },
+        "before_shown0": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 945.7,
+          "ops": {
+            "open_ms": 1574.9,
+            "add_channel_ms": 775.0,
+            "pan_step_ms": 640.1,
+            "pan_release_ms": 44.7,
+            "pan_total_ms": 6447.3,
+            "zoom_ms": 242.7,
+            "fov_first_ms": 1483.1,
+            "fov_again_ms": 626.1,
+            "mask_on_ms": 716.2
+          }
+        },
+        "after_shown0": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 975.3,
+          "ops": {
+            "open_ms": 1347.1,
+            "add_channel_ms": 97.2,
+            "pan_step_ms": 34.9,
+            "pan_release_ms": 55.8,
+            "pan_total_ms": 407.9,
+            "zoom_ms": 48.0,
+            "fov_first_ms": 436.1,
+            "fov_again_ms": 62.2,
+            "mask_on_ms": 100.7
+          }
+        }
+      }
+    },
+    {
+      "size": 4096,
+      "dataset": {
+        "n_fovs": 3,
+        "size": 4096,
+        "n_channels": 10,
+        "cells_per_fov": 48000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 144000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 42.21
+      },
+      "runs": {
+        "before_shown3": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 1895.4,
+          "ops": {
+            "open_ms": 1791.1,
+            "add_channel_ms": 623.4,
+            "pan_step_ms": 363.5,
+            "pan_release_ms": 42.0,
+            "pan_total_ms": 3671.3,
+            "zoom_ms": 303.6,
+            "fov_first_ms": 726.6,
+            "fov_again_ms": 335.2,
+            "mask_on_ms": 479.7
+          }
+        },
+        "after_shown3": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 1184.8,
+          "ops": {
+            "open_ms": 1465.7,
+            "add_channel_ms": 235.8,
+            "pan_step_ms": 39.1,
+            "pan_release_ms": 53.0,
+            "pan_total_ms": 443.7,
+            "zoom_ms": 49.3,
+            "fov_first_ms": 535.6,
+            "fov_again_ms": 58.3,
+            "mask_on_ms": 138.8
+          }
+        },
+        "before_shown0": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 1802.1,
+          "ops": {
+            "open_ms": 1776.8,
+            "add_channel_ms": 1105.1,
+            "pan_step_ms": 849.6,
+            "pan_release_ms": 43.6,
+            "pan_total_ms": 8561.8,
+            "zoom_ms": 692.2,
+            "fov_first_ms": 2792.7,
+            "fov_again_ms": 855.9,
+            "mask_on_ms": 974.1
+          }
+        },
+        "after_shown0": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 1706.0,
+          "ops": {
+            "open_ms": 1470.2,
+            "add_channel_ms": 216.4,
+            "pan_step_ms": 38.6,
+            "pan_release_ms": 63.0,
+            "pan_total_ms": 452.3,
+            "zoom_ms": 51.2,
+            "fov_first_ms": 1533.8,
+            "fov_again_ms": 66.7,
+            "mask_on_ms": 154.7
+          }
+        }
+      }
+    },
+    {
+      "size": 8192,
+      "dataset": {
+        "n_fovs": 3,
+        "size": 8192,
+        "n_channels": 10,
+        "cells_per_fov": 192000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 576000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 171.38
+      },
+      "runs": {
+        "before_shown3": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 3264.6,
+          "ops": {
+            "open_ms": 2543.3,
+            "add_channel_ms": 1455.8,
+            "pan_step_ms": 658.3,
+            "pan_release_ms": 42.3,
+            "pan_total_ms": 6669.6,
+            "zoom_ms": 617.4,
+            "fov_first_ms": 1806.8,
+            "fov_again_ms": 626.5,
+            "mask_on_ms": 1137.4
+          }
+        },
+        "after_shown3": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 2081.3,
+          "ops": {
+            "open_ms": 1986.3,
+            "add_channel_ms": 641.2,
+            "pan_step_ms": 38.7,
+            "pan_release_ms": 50.0,
+            "pan_total_ms": 846.2,
+            "zoom_ms": 308.1,
+            "fov_first_ms": 1547.2,
+            "fov_again_ms": 54.7,
+            "mask_on_ms": 388.6
+          }
+        },
+        "before_shown0": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 3973.5,
+          "ops": {
+            "open_ms": 2527.9,
+            "add_channel_ms": 2740.3,
+            "pan_step_ms": 1893.6,
+            "pan_release_ms": 44.9,
+            "pan_total_ms": 18970.0,
+            "zoom_ms": 1623.3,
+            "fov_first_ms": 7863.3,
+            "fov_again_ms": 1867.4,
+            "mask_on_ms": 2351.2
+          }
+        },
+        "after_shown0": {
+          "outcome": "ok",
+          "runs": 3,
+          "peak_rss_mb": 2394.1,
+          "ops": {
+            "open_ms": 2009.8,
+            "add_channel_ms": 606.5,
+            "pan_step_ms": 38.4,
+            "pan_release_ms": 59.6,
+            "pan_total_ms": 1682.5,
+            "zoom_ms": 1172.5,
+            "fov_first_ms": 5213.8,
+            "fov_again_ms": 63.3,
+            "mask_on_ms": 358.9
+          }
+        }
+      }
+    },
+    {
+      "size": 16384,
+      "dataset": {
+        "n_fovs": 3,
+        "size": 16384,
+        "n_channels": 10,
+        "cells_per_fov": 768000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 2304000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 707.6
+      },
+      "runs": {
+        "before_shown3": {
+          "outcome": "ok",
+          "runs": 1,
+          "peak_rss_mb": 3823.5,
+          "ops": {
+            "open_ms": 6596.3,
+            "add_channel_ms": 4924.0,
+            "pan_step_ms": 2154.2,
+            "pan_release_ms": 43.0,
+            "pan_total_ms": 21699.9,
+            "zoom_ms": 2136.2,
+            "fov_first_ms": 8064.9,
+            "fov_again_ms": 1979.3,
+            "mask_on_ms": 3948.8
+          }
+        },
+        "after_shown3": {
+          "outcome": "ok",
+          "runs": 1,
+          "peak_rss_mb": 3970.8,
+          "ops": {
+            "open_ms": 4506.9,
+            "add_channel_ms": 2189.0,
+            "pan_step_ms": 39.2,
+            "pan_release_ms": 54.2,
+            "pan_total_ms": 2177.6,
+            "zoom_ms": 1109.5,
+            "fov_first_ms": 7303.6,
+            "fov_again_ms": 57.1,
+            "mask_on_ms": 1434.0
+          }
+        },
+        "before_shown0": {
+          "outcome": "too slow",
+          "runs": 1,
+          "peak_rss_mb": 4395.2,
+          "ops": {
+            "open_ms": 6590.3,
+            "add_channel_ms": 10574.1,
+            "pan_step_ms": 7529.2,
+            "pan_release_ms": 44.4,
+            "pan_total_ms": 74934.5,
+            "zoom_ms": 6973.9,
+            "fov_first_ms": 31801.8,
+            "fov_again_ms": 6390.2,
+            "mask_on_ms": 8773.8
+          },
+          "too_slow": [
+            "add_channel_ms",
+            "fov_first_ms"
+          ]
+        },
+        "after_shown0": {
+          "outcome": "too slow",
+          "runs": 1,
+          "peak_rss_mb": 3860.8,
+          "ops": {
+            "open_ms": 4589.6,
+            "add_channel_ms": 2482.9,
+            "pan_step_ms": 39.8,
+            "pan_release_ms": 62.1,
+            "pan_total_ms": 6863.8,
+            "zoom_ms": 4669.8,
+            "fov_first_ms": 22057.5,
+            "fov_again_ms": 64.3,
+            "mask_on_ms": 1331.5
+          },
+          "too_slow": [
+            "fov_first_ms"
+          ]
+        }
+      }
+    },
+    {
+      "size": 32768,
+      "dataset": {
+        "n_fovs": 3,
+        "size": 32768,
+        "n_channels": 10,
+        "cells_per_fov": 3072000,
+        "compression": "zlib",
+        "seed": 0,
+        "total_cells": 9216000,
+        "table_formats": [
+          "csv",
+          "parquet",
+          "h5ad"
+        ],
+        "generate_seconds": 2680.46
+      },
+      "runs": {
+        "before_shown3": {
+          "outcome": "too slow",
+          "runs": 1,
+          "peak_rss_mb": 8516.5,
+          "ops": {
+            "open_ms": 20391.6,
+            "add_channel_ms": 18953.1,
+            "pan_step_ms": 7371.7,
+            "pan_release_ms": 43.4,
+            "pan_total_ms": 73811.0,
+            "zoom_ms": 6934.7,
+            "fov_first_ms": 29868.7,
+            "fov_again_ms": 7254.5,
+            "mask_on_ms": 14158.3
+          },
+          "too_slow": [
+            "open_ms",
+            "add_channel_ms",
+            "fov_first_ms",
+            "mask_on_ms"
+          ]
+        },
+        "after_shown3": {
+          "outcome": "too slow",
+          "runs": 1,
+          "peak_rss_mb": 9219.3,
+          "ops": {
+            "open_ms": 13073.6,
+            "add_channel_ms": 9061.5,
+            "pan_step_ms": 39.0,
+            "pan_release_ms": 52.5,
+            "pan_total_ms": 7184.3,
+            "zoom_ms": 4505.6,
+            "fov_first_ms": 29027.4,
+            "fov_again_ms": 58.5,
+            "mask_on_ms": 6665.9
+          },
+          "too_slow": [
+            "open_ms",
+            "fov_first_ms"
+          ]
+        }
+      }
+    }
+  ]
+}

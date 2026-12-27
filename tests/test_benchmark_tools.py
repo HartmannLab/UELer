@@ -293,5 +293,74 @@ class BrowserTrafficTests(unittest.TestCase):
         self.assertIn("8.192 Mbit/s plus one round trip of 50 ms", md)
 
 
+class ImageSizeLadderTests(unittest.TestCase):
+    """imgsize.py: the image-size ladder, and the tiled generation it needs for whole-slide sizes."""
+
+    def setUp(self):
+        sys.modules.pop("synth", None)
+        sys.modules.pop("scale", None)
+        self.imgsize = _load("imgsize")
+        self.synth = _load("synth")
+
+    def test_cell_density_is_that_of_the_large_image_dataset(self):
+        self.assertEqual(self.imgsize.cells_per_fov(8192), 192000)
+        self.assertEqual(self.imgsize.cells_per_fov(16384), 4 * 192000)
+
+    def test_tiled_labels_are_the_labels_of_the_whole_image(self):
+        import numpy as np
+
+        rng = np.random.default_rng(0)
+        size, n = 300, 1500
+        seeds = self.synth._cell_seeds(rng, size, n)
+        radius = max(3.0, 0.6 * size / np.sqrt(n))
+        whole = self.synth._label_mask(seeds, size, radius)
+        tiled = self.synth._label_mask_tiled(seeds, size, radius, tile=70)
+        np.testing.assert_array_equal(whole, tiled)
+
+    def test_tiled_image_matches_the_whole_image_up_to_its_noise(self):
+        import numpy as np
+
+        rng = np.random.default_rng(0)
+        size, n = 200, 800
+        labels = self.synth._label_mask(self.synth._cell_seeds(rng, size, n), size, 4.0)
+        expression = rng.gamma(4.0, 40.0, n)
+        whole = self.synth._channel_image(np.random.default_rng(1), labels, n, expression, size).astype(float)
+        tiled = self.synth._channel_image_tiled(np.random.default_rng(1), labels, n, expression, size, tile=64).astype(float)
+        self.assertEqual(tiled.shape, whole.shape)
+        self.assertAlmostEqual(tiled.mean(), whole.mean(), delta=0.02 * whole.mean())
+        self.assertGreater(np.corrcoef(whole.ravel(), tiled.ravel())[0, 1], 0.9)
+
+    def test_summary_takes_the_whole_pan_and_its_parts(self):
+        scenarios = {
+            "add_channel": [{"channels_after": 1, "latency_ms": 500.0}, {"channels_after": 2, "latency_ms": 80.0}, {"channels_after": 3, "latency_ms": 90.0}],
+            "pan_full_view": {"latency_ms": 35.0, "release_latency_ms": 57.0, "wall_ms": 412.0},
+            "fov_switch_cold": {"latency_ms": 190.0},
+        }
+        ops = self.imgsize.summarise(scenarios, {"construct_ms": 1000.0, "first_frame_ms": 50.0})
+        self.assertEqual(ops, {"open_ms": 1050.0, "add_channel_ms": 85.0, "pan_step_ms": 35.0, "pan_release_ms": 57.0, "pan_total_ms": 412.0, "fov_first_ms": 190.0})
+
+    def test_a_stopped_run_stands_for_its_step(self):
+        runs = [
+            {"outcome": "ok", "peak_rss_mb": 900.0, "ops": {"pan_step_ms": 40.0}},
+            {"outcome": "over memory cap", "peak_rss_mb": 12300.0, "ops": {"pan_step_ms": 44.0}, "stopped_after": "pan_full_view"},
+        ]
+        rec = self.imgsize.median_runs(runs)
+        self.assertEqual(rec["outcome"], "over memory cap")
+        self.assertEqual(rec["ops"]["pan_step_ms"], 42.0)
+        self.assertEqual(rec["stopped_after"], "pan_full_view")
+
+    def test_progress_lines_give_the_finished_scenarios(self):
+        run = _load("run")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.jsonl"
+            note = run.progress_writer(path)
+            res = run._Noted(note)
+            note("open", {"construct_ms": 900.0, "first_frame_ms": 40.0})
+            res["pan_full_view"] = {"latency_ms": 35.0, "inputs": [{"kind": "motion_notify"}], "stages": {}}
+            scenarios, opened = self.imgsize.read_progress(path)
+        self.assertEqual(opened, {"construct_ms": 900.0, "first_frame_ms": 40.0})
+        self.assertEqual(scenarios, {"pan_full_view": {"latency_ms": 35.0}})
+
+
 if __name__ == "__main__":
     unittest.main()

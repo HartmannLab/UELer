@@ -436,10 +436,45 @@ def median_record(records):
     return out
 
 
-def run_scenarios(s, channels, repeats, shown=None):
+class _Noted(dict):
+    """A result dict that also hands each finished scenario to *note* as it is stored.
+
+    A driver that may stop the run (``imgsize.py``, at a memory cap or a time
+    limit) then still has the scenarios that finished before it.
+    """
+
+    def __init__(self, note):
+        super().__init__()
+        self._note = note
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        if self._note is not None:
+            self._note(key, value)
+
+
+def progress_writer(path):
+    """A *note* callback appending one JSON line per finished scenario to *path*."""
+    if not path:
+        return None
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def note(key, value):
+        def slim(r):
+            return {k: v for k, v in r.items() if k not in ("inputs", "stages")} if isinstance(r, dict) else r
+
+        record = [slim(r) for r in value] if isinstance(value, list) else slim(value)
+        with path.open("a") as fh:
+            fh.write(json.dumps({"event": "end", "step": key, "record": record}, default=str) + "\n")
+
+    return note
+
+
+def run_scenarios(s, channels, repeats, shown=None, note=None):
     v = s.viewer
     ui = v.ui_component
-    res = {}
+    res = _Noted(note)
     fovs = list(ui.image_selector.options)
     picker = ui.channel_selector
     all_channels = list(getattr(picker, "allowed_tags", None) or getattr(picker, "options", ()))
@@ -482,7 +517,7 @@ def run_scenarios(s, channels, repeats, shown=None):
         res["fov_switch_cold_while_zoomed"] = s.set_trait(ui.image_selector, fovs[2])
         s.set_view(1.0)
         res["fov_switch_warm"] = s.set_trait(ui.image_selector, fovs[1])
-    return res
+    return dict(res)
 
 
 def environment(data):
@@ -575,6 +610,7 @@ def main(argv=None):
     p.add_argument("--frame-format", choices=["png", "jpeg", "webp"], help="set the viewer's frame_format (Advanced Settings → Frame format); default: the viewer's own")
     p.add_argument("--drag-preview-px", type=int, help="set the viewer's drag_preview_px (0 = sharp frames while dragging); default: the viewer's own")
     p.add_argument("--no-interactive", action="store_true", help="matplotlib interactive mode off (default on, as under %%matplotlib widget)")
+    p.add_argument("--progress", help="append one JSON line here as the viewer opens and as each scenario finishes, so a run stopped from outside keeps what it measured")
     a = p.parse_args(argv)
     if a.ueler_src:
         sys.path.insert(0, str(Path(a.ueler_src).resolve()))
@@ -599,7 +635,10 @@ def main(argv=None):
             s.viewer.frame_format = a.frame_format
         if a.drag_preview_px is not None:
             s.viewer.drag_preview_px = a.drag_preview_px
-        scenarios = run_scenarios(s, a.channels, a.repeats, a.shown)
+        note = progress_writer(a.progress)
+        if note:
+            note("open", {"construct_ms": round(s.construct_ms, 1), "first_frame_ms": round(s.first_frame_ms, 1)})
+        scenarios = run_scenarios(s, a.channels, a.repeats, a.shown, note)
         result = {
             "dataset_label": a.label or data.name,
             "matplotlib_interactive": not a.no_interactive,

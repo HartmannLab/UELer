@@ -403,3 +403,46 @@ python tools/run_test_suite.py --max-skips 0
 ```
 - ✅ The new tests fail on the previous code (5 of 9) and pass now
 - ✅ All tests passed (1 935 on Python 3.10 and 3.12, none skipped)
+
+## **Update Summary: how large an image — the image-size ladder (commit pending)**
+
+The cell scaling run (`scale.py`) steps the number of cells but times only cell-table operations. Nothing showed how image handling grows with the image edge at a fixed channel count, up to a whole-slide size. `imgsize.py` adds that axis.
+
+---
+
+### **Actions Taken**
+- **`imgsize.py`:**  
+  steps the image edge (default 2048, 4096, 8192, 16384, 32768 px) at 10 channels, 3 FOVs and the cell density of the 8192 px dataset (2 861 cells per megapixel), runs `run.py` on each step for the older commit and the working tree, interleaved, with 3 channels shown and with all shown, under `scale.py`'s memory cap (12 GB) and time limit. A step is marked *too slow* when any interactive operation takes over 10 s, and that version and channel setting is not run on larger steps. The table reports each pan as its parts: one step, the release to the sharp image, and the whole pan from press to sharp image, since a step renders a coarse preview and only the release renders the sharp image.
+- **`run.py --progress`:**  
+  writes each scenario to a JSON-lines file as it finishes, so a run stopped at the memory cap or time limit keeps what it measured.
+- **`synth.py` in tiles above 16384 px:**  
+  the distance transform with indices on a 32768² mask would need over 20 GB. Each tile is computed with a margin wider than the cell radius and the blur, so the labels equal those of the whole image (checked: identical) and only the noise is drawn per tile; masks of 4 GB and more are written as BigTIFF.
+- **Ruled out:** a single 32768² FOV generated in one piece (memory), and stopping a step at the first slow operation (the remaining operations still say where the time goes).
+
+---
+
+### **Results**
+Laptop (12 CPUs, 18 GB), kernel ms, median of 3 runs up to 8192 px and 1 run per version above. Full table in `dev_note/benchmarks/imgsize_vs_3c80506.md`.
+
+- **Pan:** a step takes 35–40 ms at every size up to 32768² (3c80506: 0.29–7.5 s), the release to the sharp image 50–63 ms (42–45 ms). The whole pan of 10 steps takes 0.43–0.85 s up to 8192² with 3 channels shown and 1.7 s with all 10 (3c80506: 2.9–6.7 s and 19 s); at 16384² 2.2 s and 6.9 s (21.7 s and 74.9 s).
+- **Where it stops:** the first visit of a FOV, which reads every channel shown in full. With all 10 channels shown it takes 5.2 s at 8192² and 22 s at 16384² (3c80506: 7.9 s and 32 s), so 16384² is *too slow* for both versions. With 3 shown, 16384² passes (7.3 s) and 32768² does not: the first visit takes 29 s in both versions and opening the viewer 13 s (20 s); peak memory 9.0 GB (8.3 GB).
+- **Largest image handled** under the 10 s rule, 10 channels: 16384² with 3 shown, 8192² with all 10 shown, for both versions. The rule counts only the slowest operation, so it does not separate the versions; the pan, zoom and add-channel times do.
+- **Generating the 32768² step** took about 45 minutes and 34 GB of disk.
+
+---
+
+### **Files Changed**
+- `tools/benchmark/imgsize.py` — new: the image-size ladder.
+- `tools/benchmark/run.py` — `--progress`, `progress_writer`, `_Noted`.
+- `tools/benchmark/synth.py` — tiled labels and channel images above 16384 px, BigTIFF masks.
+- `tests/test_benchmark_tools.py` — `ImageSizeLadderTests`: cell density, tiled labels equal untiled, tiled image matches up to noise, the summary takes the whole pan and its parts, a stopped run stands for its step, progress lines give the finished scenarios.
+- `tools/benchmark/README.md` — section on `imgsize.py`.
+- `dev_note/benchmarks/imgsize_vs_3c80506.md`, `.json` — results.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_benchmark_tools
+python tools/run_test_suite.py --max-skips 0
+```
