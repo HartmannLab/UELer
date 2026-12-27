@@ -1,4 +1,10 @@
 ### v0.6.3-alpha3
+**Cold/warm benchmark: the warm pass starts from the same settings as the cold pass**
+
+- The viewer restores its saved controls (FOV, channels) from the study's workspace at start, so the warm pass of `tools/benchmark/bia_run.py` opened on the FOV the cold pass ended on and its first FOV switch changed nothing, which is why the warm "first visit" had no time on Binder. The saved settings are now removed before each warm pass; the downloaded files stay.
+- A warm pass that has to download anything shows that its cold pass missed files while the viewer carried on; the run is now rejected rather than reported.
+- A warm start still reads the study's file listing and each FOV zip's index from the archive, so it waits on the network (6.9 s to open on Binder with nothing downloaded) and fails when the archive is unreachable.
+
 **BioImage Archive reads use the proxy named in the environment**
 
 - On a mybinder.org session that reaches the internet only through a proxy (`HTTPS_PROXY=http://squid:3128`), opening the Binder demo study failed on its first image with `Cannot connect to host ftp.ebi.ac.uk:443`, every time, while `urllib` and `requests` reached the same server. fsspec's HTTP filesystem (aiohttp) ignores the proxy variables unless `trust_env` is set; measured in that session, 0 of 5 reads succeeded without it and 4 of 5 with it.

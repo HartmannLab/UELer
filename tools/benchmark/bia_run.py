@@ -7,8 +7,10 @@ same interactions as ``run.py`` twice on the same study:
 
 - **cold**: the workspace is emptied first, so every first read goes over the
   network;
-- **warm**: a new process on the same workspace, so every read comes from the
-  local disk cache (nothing is kept in memory between passes).
+- **warm**: a new process on the same workspace, with the downloaded files kept
+  and the saved viewer settings removed, so both passes start on the same FOV and
+  channels. Images and masks come from the local disk cache; the study's file
+  listing and each FOV zip's index are still read from the archive at start.
 
 Each pass is a separate Python process. ``--runs`` cold/warm pairs are run,
 interleaved, and the report gives the median of each operation per pass. Run it
@@ -171,6 +173,12 @@ def drive(a):
                 # start every attempt from an empty workspace.
                 if name == "cold" and workspace.exists():
                     shutil.rmtree(workspace)
+                if name == "warm":
+                    # The viewer saves its widgets (FOV, channels) in the workspace and
+                    # restores them at start: without this the warm pass would open on
+                    # the FOV the cold pass ended on, and its first FOV switch would
+                    # change nothing. Only the downloaded files are kept.
+                    shutil.rmtree(workspace / ".UELer", ignore_errors=True)
                 target.unlink(missing_ok=True)
                 print(f"run {i}/{a.runs}, {name} cache" + (f", attempt {attempt + 1}" if attempt else "") + " …", flush=True)
                 t = time.perf_counter()
@@ -185,6 +193,12 @@ def drive(a):
                 if attempt < a.retries:
                     print(f"  retrying in {a.retry_wait_s} s", flush=True)
                     time.sleep(a.retry_wait_s)
+            if name == "warm" and not rec.get("error") and rec["cache_mb_after"] > rec["cache_mb_before"]:
+                # A warm pass that downloads shows the cold pass missed files (a fetch that
+                # failed while the viewer carried on): neither pass of this run is clean.
+                fetched = rec["cache_mb_after"] - rec["cache_mb_before"]
+                rec = {"pass": name, "error": f"incomplete cache: the warm pass fetched {fetched:.1f} MB, so the cold pass missed files"}
+                runs["cold"][-1] = {"pass": "cold", "error": "missed files, found by the warm pass of this run"}
             runs[name].append(rec)
             cold_failed = name == "cold" and bool(rec.get("error"))
             if not rec.get("error"):

@@ -526,3 +526,37 @@ No complete result. In one attempt the cold pass broke off and the following war
 python -m unittest tests.test_benchmark_tools
 python tools/run_test_suite.py --max-skips 0
 ```
+
+
+## **Update Summary: the cold/warm benchmark — warm passes start from the same settings, and an incomplete cache rejects the run (commit pending)**
+
+The first Binder runs (after the proxy fix in `issue110_bia_streaming.md`) completed two cold/warm pairs, and both warm passes reported no time for the first visit to another FOV; the second warm pass also fetched 12 MB.
+
+---
+
+### **Actions Taken**
+- **Found the missing FOV time:**  
+  the viewer saves every control's value in `<workspace>/.UELer/widget_states.json` and restores it at start. The cold pass ends on the second FOV (`fov_switch_warm` goes back to it), so the warm pass opened on that FOV and its first FOV switch changed nothing: no frame, no latency. Confirmed in a local workspace, where the saved `image_selector` was the second FOV and the channels those the cold pass ended with. `bia_run.py` now removes `.UELer` before each warm pass and keeps the downloaded files, so both passes start on the first FOV with no channels shown.
+- **A warm pass that downloads rejects its run:**  
+  a cold pass can finish while a fetch failed and the viewer carried on without the file (the 72 MB cold pass on Binder against 84 MB in the clean one). The warm pass then fetches it, which is the observable sign. Both passes of such a run are now recorded as failed.
+- **Found, not changed: a warm pass still needs the archive.**  
+  The study's file listing and each FOV zip's central directory are kept in memory only, so every new process reads them again: a warm open took 6.9 s with nothing downloaded on Binder, and locally every warm attempt failed while the archive refused connections ("No FOVs found in the BIA study" is a listing that did not come back). Keeping both in the workspace cache is a change to `bia_loader.py`, together with retrying failed reads.
+
+---
+
+### **Binder runs so far (2026-12-27, one clean pair)**
+Cold: open 18.5 s, adding a channel 1.27 s, first visit to another FOV 41.2 s, 84 MB fetched, 85 s for the pass. Warm: open 6.9 s, adding a channel 165 ms, 0 MB fetched; the FOV visit unmeasured, for the reason above. Seven of ten cold attempts failed on refused connections, TLS errors, a server disconnect and a transfer cut off at 128 KB of 5.2 MB. Not enough for medians.
+
+---
+
+### **Files Changed**
+- `tools/benchmark/bia_run.py` — `.UELer` removed before warm passes; a warm pass that fetches rejects the run; docstring states what a warm pass still reads from the archive.
+- `tests/test_benchmark_tools.py` — the warm pass starts without the cold pass's settings; a warm pass that downloads rejects the run.
+
+---
+
+### **Tests**
+```bash
+python -m unittest tests.test_benchmark_tools
+python tools/run_test_suite.py --max-skips 0
+```

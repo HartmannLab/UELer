@@ -426,6 +426,8 @@ class BiaColdWarmTests(unittest.TestCase):
 
         calls = []
         workspace_seen = []
+        settings_seen = []
+        self.settings_seen = settings_seen
         real_run = subprocess.run
 
         def fake_run(cmd, **kwargs):
@@ -437,9 +439,12 @@ class BiaColdWarmTests(unittest.TestCase):
             workspace_seen.append((name, workspace.exists()))
             calls.append(name)
             ok = outcomes.pop(0)
+            settings_seen.append((name, (workspace / ".UELer").exists()))
             if ok:
                 (workspace / "cache").mkdir(parents=True, exist_ok=True)
-                rec = {"pass": name, "image_px": [1024, 1024], "ops": {"open_ms": 5000.0 if name == "cold" else 400.0}, "cache_mb_before": 0.0, "cache_mb_after": 48.0 if name == "cold" else 0.0, "peak_rss_mb": 600.0}
+                (workspace / ".UELer").mkdir(parents=True, exist_ok=True)  # the viewer saves its widgets here
+                fetched = ok if isinstance(ok, float) else (48.0 if name == "cold" else 0.0)
+                rec = {"pass": name, "image_px": [1024, 1024], "ops": {"open_ms": 5000.0 if name == "cold" else 400.0}, "cache_mb_before": 0.0, "cache_mb_after": fetched, "peak_rss_mb": 600.0}
             else:
                 (workspace / "cache").mkdir(parents=True, exist_ok=True)  # a failed cold pass leaves part of the study cached
                 rec = {"pass": name, "error": "ConnectionError: refused"}
@@ -460,6 +465,16 @@ class BiaColdWarmTests(unittest.TestCase):
         self.assertEqual(result["passes"]["cold"]["retried"], 1)
         self.assertEqual(result["passes"]["warm"]["fetched_mb"], 0.0)
         self.assertIn("| Open the viewer, to the first image | 5.00 s | 400 ms |", md)
+
+    def test_the_warm_pass_starts_without_the_cold_pass_settings(self):
+        self._drive([True, True], retries=0)
+        self.assertEqual(self.settings_seen, [("cold", False), ("warm", False)])
+
+    def test_a_warm_pass_that_downloads_rejects_the_run(self):
+        result, md, _calls, _seen = self._drive([True, 12.0], retries=0)
+        self.assertEqual(result["passes"]["cold"]["runs_ok"], 0)
+        self.assertEqual(result["passes"]["warm"]["runs_ok"], 0)
+        self.assertIn("the warm pass fetched 12.0 MB", md)
 
     def test_no_warm_pass_follows_a_cold_pass_that_failed(self):
         result, md, calls, _seen = self._drive([False, False], retries=1)
